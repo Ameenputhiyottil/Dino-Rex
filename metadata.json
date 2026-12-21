@@ -1,0 +1,6 @@
+{
+  "name": "Santa Rex",
+  "description": "A festive Christmas endless runner where Santa Rex leaps over snowy pines, candy canes, and flying reindeer across a shifting winter sky.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

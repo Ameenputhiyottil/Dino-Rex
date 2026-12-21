@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  canTransitionPhase,
+  computePaceMultiplier,
+  computeScoreIncrement,
+  computeTargetSpeed,
+  createCollectible,
+  createInitialDino,
+  createObstacle,
+  getBlendedPalette,
+  getCloseCallBonus,
+  getCoinBonus,
+  getFullJumpAirTime,
+  getJumpCueDistance,
+  getLevelFromElapsed,
+  getLevelFromScore,
+  getLevelProgress,
+  getLevelProgressFromElapsed,
+  getMinSafeGap,
+  getDinoHitbox,
+  getObstacleHitbox,
+  getPaletteForLevel,
+  getScoreForLevel,
+  LEVEL_DURATION_SEC,
+  pickObstacleKind,
+  rectsOverlap,
+  SPEED_STEP_PER_LEVEL,
+  stepDinoPhysics,
+} from './physics';
+import { DOUBLE_SCORE_DURATION_SEC, GROUND_Y, INITIAL_SPEED, MAX_SPEED } from './types';
+
+test('2x score multiplier doubles pace, distance score, coins, and close calls while active', () => {
+  const normalPace = computePaceMultiplier(2, 353, false);
+  const doublePace = computePaceMultiplier(2, 353, true);
+  assert.equal(doublePace, Math.round(normalPace * 2 * 10) / 10);
+
+  const normalInc = computeScoreIncrement(120, 2, 353, false);
+  const doubleInc = computeScoreIncrement(120, 2, 353, true);
+  assert.ok(Math.abs(doubleInc - normalInc * 2) < 0.001);
+
+  assert.equal(getCoinBonus(3, true), getCoinBonus(3, false) * 2);
+  assert.equal(getCloseCallBonus(3, true), getCloseCallBonus(3, false) * 2);
+
+  const doublePickup = createCollectible(7, 250, GROUND_Y - 80, 'double_score');
+  assert.equal(doublePickup.kind, 'double_score');
+
+  const dino = createInitialDino(140);
+  dino.doubleScoreTimer = DOUBLE_SCORE_DURATION_SEC;
+  stepDinoPhysics(dino, 1.5, INITIAL_SPEED, false, false, false);
+  assert.ok(Math.abs(dino.doubleScoreTimer - (DOUBLE_SCORE_DURATION_SEC - 1.5)) < 0.001);
+  stepDinoPhysics(dino, 20, INITIAL_SPEED, false, false, false);
+  assert.equal(dino.doubleScoreTimer, 0);
+});
+
+test('dino jumps on buffered input and lands cleanly on ground', () => {
+  const dino = createInitialDino(140);
+  dino.jumpBufferTimer = 0.08;
+
+  const first = stepDinoPhysics(dino, 1 / 60, INITIAL_SPEED, true, false, false);
+  assert.equal(first.jumped, true);
+  assert.equal(dino.isGrounded, false);
+
+  let landed = false;
+  for (let i = 0; i < 120; i++) {
+    const res = stepDinoPhysics(dino, 1 / 60, INITIAL_SPEED, true, false, false);
+    if (res.landed) {
+      landed = true;
+      break;
+    }
+  }
+  assert.equal(landed, true);
+  assert.equal(dino.isGrounded, true);
+  assert.equal(dino.y, 0);
+});
+
+test('coyote time permits jump slightly after leaving ground', () => {
+  const dino = createInitialDino(140);
+  dino.isGrounded = false;
+  dino.coyoteTimer = 0.06;
+  dino.jumpBufferTimer = 0.05;
+
+  const res = stepDinoPhysics(dino, 1 / 60, INITIAL_SPEED, true, false, false);
+  assert.equal(res.jumped, true);
+});
+
+test('levels advance exactly every 25 seconds without a cap', () => {
+  assert.equal(LEVEL_DURATION_SEC, 25);
+  assert.equal(getLevelFromElapsed(0), 1);
+  assert.equal(getLevelFromElapsed(24.9), 1);
+  assert.equal(getLevelFromElapsed(25), 2);
+  assert.equal(getLevelFromElapsed(50), 3);
+  assert.equal(getLevelFromElapsed(75), 4);
+  assert.equal(getLevelFromElapsed(100), 5);
+  assert.equal(getLevelProgressFromElapsed(12.5), 0.5);
+  assert.equal(getLevelProgressFromElapsed(37.5), 0.5);
+
+  // Score-based helpers remain monotonic and uncapped
+  assert.equal(getLevelFromScore(getScoreForLevel(12)), 12);
+  assert.equal(getLevelProgress(300, 1), 0.5);
+});
+
+test('daytime blends gradually from Morning to Noon to Evening to Night', () => {
+  const morning = getBlendedPalette(1, 0);
+  const midFade = getBlendedPalette(1, 0.55);
+  const evening = getBlendedPalette(3, 0);
+  const eveningToNight = getBlendedPalette(3, 0.65);
+  const night = getBlendedPalette(4, 0);
+
+  assert.equal(morning.name, 'Morning Plains');
+  assert.notEqual(midFade.skyTop, morning.skyTop);
+  assert.equal(evening.name, 'Golden Dusk');
+  assert.ok(eveningToNight.starStrength > evening.starStrength);
+  assert.ok(eveningToNight.starStrength < night.starStrength);
+  assert.equal(night.isNight, true);
+});
+
+test('dead expression is preserved and blinking disabled once dino dies', () => {
+  const dino = createInitialDino(140);
+  dino.expression = 'dead';
+  dino.isBlinking = true;
+  stepDinoPhysics(dino, 1 / 60, 0, false, false, false);
+  assert.equal(dino.expression, 'dead');
+  assert.equal(dino.isBlinking, false);
+});
+
+test('speed increases gradually level-by-level with steady pace inside each level', () => {
+  const s1Start = computeTargetSpeed(1, 0);
+  const s1Late = computeTargetSpeed(1, 45);
+  const s2 = computeTargetSpeed(2, 45);
+  const s5 = computeTargetSpeed(5, 160);
+  const s12 = computeTargetSpeed(12, 360);
+  const s30 = computeTargetSpeed(30, 900);
+
+  // Steady cruise speed within a level; exact gradual step on level-up
+  assert.equal(s1Start, INITIAL_SPEED);
+  assert.equal(s1Late, s1Start);
+  assert.equal(s2 - s1Start, SPEED_STEP_PER_LEVEL);
+  assert.ok(s5 > s2 && s5 - s1Start === SPEED_STEP_PER_LEVEL * 4);
+  assert.ok(s12 > s5);
+  assert.ok(s12 < MAX_SPEED);
+  assert.equal(s30, MAX_SPEED);
+
+  const inc1 = computeScoreIncrement(100, 1, s1Start);
+  const inc8 = computeScoreIncrement(100, 8, computeTargetSpeed(8, 200));
+  assert.ok(inc8 > inc1 * 2);
+  assert.ok(computePaceMultiplier(8, s12) > computePaceMultiplier(1, s1Start));
+
+  const airTime = getFullJumpAirTime();
+  const gap1 = getMinSafeGap(s1Start, 'cactus_small', 1);
+  const gap10 = getMinSafeGap(s12, 'cactus_small', 10);
+  assert.ok(gap10 > gap1);
+  assert.ok(gap10 < s12 * airTime);
+});
+
+test('ducking clears mid-altitude pterodactyl cleanly', () => {
+  const dino = createInitialDino(140);
+  const standBox = getDinoHitbox(dino);
+  dino.isDucking = true;
+  dino.isGrounded = true;
+  const duckBox = getDinoHitbox(dino);
+
+  const ptero = createObstacle(1, 'pterodactyl', 140, 0, 0.2);
+  const pteroBox = getObstacleHitbox(ptero);
+  assert.equal(rectsOverlap(standBox, pteroBox), true);
+  assert.equal(rectsOverlap(duckBox, pteroBox), false);
+});
+
+test('jump cue distance scales cleanly with running speed', () => {
+  assert.ok(getJumpCueDistance(INITIAL_SPEED) >= 72);
+  assert.ok(getJumpCueDistance(MAX_SPEED) > getJumpCueDistance(INITIAL_SPEED));
+});
+
+test('normal obstacle pool progresses across levels', () => {
+  const lvl1 = new Set<string>();
+  const lvl5 = new Set<string>();
+  for (let i = 0; i < 100; i++) {
+    lvl1.add(pickObstacleKind(1, i / 100));
+    lvl5.add(pickObstacleKind(5, i / 100));
+  }
+  assert.equal(lvl1.has('cactus_small'), true);
+  assert.equal(lvl1.has('pterodactyl'), false);
+  assert.equal(lvl5.has('hurdle'), true);
+  assert.equal(lvl5.has('pterodactyl'), true);
+  assert.equal(lvl5.has('bird'), true);
+});
+
+test('collectibles and daylight palette cycling work cleanly', () => {
+  const coin = createCollectible(1, 200, GROUND_Y - 80, false);
+  assert.equal(coin.kind, 'coin');
+  assert.equal(getPaletteForLevel(1).name, 'Morning Plains');
+  assert.equal(getPaletteForLevel(4).name, 'Starry Plains');
+  assert.equal(getPaletteForLevel(5).name, 'Morning Plains');
+});
+
+test('state machine supports Game Over and clean restart transitions', () => {
+  assert.equal(canTransitionPhase('title', 'playing'), true);
+  assert.equal(canTransitionPhase('playing', 'gameover'), true);
+  assert.equal(canTransitionPhase('gameover', 'playing'), true);
+  assert.equal(canTransitionPhase('playing', 'paused'), true);
+  assert.equal(canTransitionPhase('paused', 'playing'), true);
+  assert.equal(canTransitionPhase('gameover', 'paused'), false);
+});
