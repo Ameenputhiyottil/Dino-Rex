@@ -52,10 +52,11 @@ test('2x score multiplier doubles pace, distance score, coins, and close calls w
   const doublePickup = createCollectible(7, 250, GROUND_Y - 80, 'double_score');
   assert.equal(doublePickup.kind, 'double_score');
 
+  assert.equal(DOUBLE_SCORE_DURATION_SEC, 15);
   const dino = createInitialDino(140);
   dino.doubleScoreTimer = DOUBLE_SCORE_DURATION_SEC;
   stepDinoPhysics(dino, 1.5, INITIAL_SPEED, false, false, false);
-  assert.ok(Math.abs(dino.doubleScoreTimer - (DOUBLE_SCORE_DURATION_SEC - 1.5)) < 0.001);
+  assert.ok(Math.abs(dino.doubleScoreTimer - 13.5) < 0.001);
   stepDinoPhysics(dino, 20, INITIAL_SPEED, false, false, false);
   assert.equal(dino.doubleScoreTimer, 0);
 });
@@ -63,6 +64,7 @@ test('2x score multiplier doubles pace, distance score, coins, and close calls w
 test('2x coin multiplier doubles coins collected and counts down cleanly', () => {
   assert.equal(getCoinAmount(false), 1);
   assert.equal(getCoinAmount(true), 2);
+  assert.equal(DOUBLE_COINS_DURATION_SEC, 15);
 
   const pickup = createCollectible(8, 260, GROUND_Y - 82, 'double_coins');
   assert.equal(pickup.kind, 'double_coins');
@@ -70,7 +72,7 @@ test('2x coin multiplier doubles coins collected and counts down cleanly', () =>
   const dino = createInitialDino(140);
   dino.doubleCoinsTimer = DOUBLE_COINS_DURATION_SEC;
   stepDinoPhysics(dino, 2.5, INITIAL_SPEED, false, false, false);
-  assert.ok(Math.abs(dino.doubleCoinsTimer - (DOUBLE_COINS_DURATION_SEC - 2.5)) < 0.001);
+  assert.ok(Math.abs(dino.doubleCoinsTimer - 12.5) < 0.001);
   stepDinoPhysics(dino, 20, INITIAL_SPEED, false, false, false);
   assert.equal(dino.doubleCoinsTimer, 0);
 });

@@ -23,6 +23,7 @@ const INITIAL_HUD: HudState = {
   level: 1,
   paceMultiplier: 1.0,
   coins: 0,
+  totalCoins: 0,
   hasShield: false,
   doubleScoreActive: false,
   doubleCoinsActive: false,
@@ -149,10 +150,20 @@ export default function App() {
                 Play
               </button>
 
-              {hud.bestScore > 0 && (
-                <div className="flex items-center gap-2 text-[#1e293b] font-score text-sm font-bold hud-light-shadow">
-                  <CrownIcon className="w-4 h-4" />
-                  <span>Best {hud.bestScore.toString().padStart(5, '0')}</span>
+              {(hud.bestScore > 0 || hud.totalCoins > 0) && (
+                <div className="flex items-center gap-4 text-[#1e293b] font-score text-sm font-bold hud-light-shadow">
+                  {hud.bestScore > 0 && (
+                    <div className="flex items-center gap-1.5" data-testid="title-best">
+                      <CrownIcon className="w-4 h-4" />
+                      <span>Best {hud.bestScore.toString().padStart(5, '0')}</span>
+                    </div>
+                  )}
+                  {hud.totalCoins > 0 && (
+                    <div className="flex items-center gap-1.5" data-testid="title-total-coins">
+                      <CoinIcon className="w-4 h-4" />
+                      <span>{hud.totalCoins}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -240,7 +251,10 @@ export default function App() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 pt-3.5">
+                <div
+                  className="flex items-center gap-1.5 pt-3.5"
+                  title={`Run coins · Total saved: ${hud.totalCoins}`}
+                >
                   <CoinIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                   <span
                     data-testid="hud-coins"
@@ -483,9 +497,17 @@ export default function App() {
                     Coins
                   </div>
                   <div data-testid="gameover-coins" className="font-score text-xl font-bold text-[#d97706] mt-0.5">
-                    {hud.snapshot.coins}
+                    +{hud.snapshot.coins}
                   </div>
                 </div>
+              </div>
+
+              <div
+                data-testid="gameover-total-coins"
+                className="inline-flex items-center justify-center gap-1.5 mt-3 text-xs font-bold text-[#78350f]"
+              >
+                <CoinIcon className="w-3.5 h-3.5" />
+                <span>Total Saved: {hud.snapshot.totalCoins}</span>
               </div>
 
               <div className="flex flex-col gap-2.5 mt-6">

@@ -99,6 +99,7 @@ export interface RunSnapshot {
   bestScore: number;
   level: number;
   coins: number;
+  totalCoins: number;
   distance: number;
   isNewBest: boolean;
   causeLabel: string;
@@ -111,6 +112,7 @@ export interface HudState {
   level: number;
   paceMultiplier: number;
   coins: number;
+  totalCoins: number;
   hasShield: boolean;
   doubleScoreActive: boolean;
   doubleCoinsActive: boolean;
@@ -160,8 +162,8 @@ export const DINO_DUCK_HEIGHT = 35;
 
 export const COIN_POINTS = 25;
 export const CLOSE_CALL_POINTS = 30;
-export const DOUBLE_SCORE_DURATION_SEC = 10;
-export const DOUBLE_COINS_DURATION_SEC = 10;
+export const DOUBLE_SCORE_DURATION_SEC = 15;
+export const DOUBLE_COINS_DURATION_SEC = 15;
 export const DISTANCE_SCORE_RATE = 0.035;
 
 export const STORAGE_BEST_KEY = 'dino_run_best_score_v1';

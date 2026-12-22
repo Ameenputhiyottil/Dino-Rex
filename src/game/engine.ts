@@ -493,14 +493,13 @@ export class GameEngine {
       this.bestScore = finalScore;
       writeStorage(STORAGE_BEST_KEY, String(this.bestScore));
     }
-    this.totalCoins += this.coins;
-    writeStorage(STORAGE_COINS_KEY, String(this.totalCoins));
 
     this.snapshot = {
       score: finalScore,
       bestScore: this.bestScore,
       level: this.level,
       coins: this.coins,
+      totalCoins: this.totalCoins,
       distance: Math.floor(this.scrollDist / 26),
       isNewBest,
       causeLabel: this.pendingDefeatCause || 'Obstacle',
@@ -559,6 +558,7 @@ export class GameEngine {
       level: this.level,
       paceMultiplier: pace,
       coins: this.coins,
+      totalCoins: this.totalCoins,
       hasShield: this.dino.hasShield,
       doubleScoreActive: isDouble,
       doubleCoinsActive: isDoubleCoins,
@@ -869,6 +869,9 @@ export class GameEngine {
           const bonus = getCoinBonus(this.level, this.dino.doubleScoreTimer > 0);
           this.score += bonus;
           this.coins += coinAmt;
+          this.totalCoins += coinAmt;
+          // Persist coins immediately so they are never lost on restart, title return, or refresh
+          writeStorage(STORAGE_COINS_KEY, String(this.totalCoins));
           this.sound.playCoin();
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, false);
           this.popups.push({
