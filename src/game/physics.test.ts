@@ -18,12 +18,15 @@ import {
   getLevelFromScore,
   getLevelProgress,
   getLevelProgressFromElapsed,
+  getMaxJumpableWidth,
+  getMaxJumpApexHeight,
   getMinSafeGap,
   getDinoHitbox,
   getObstacleHitbox,
   getPaletteForLevel,
   getScoreForLevel,
   LEVEL_DURATION_SEC,
+  pickGroupCount,
   pickObstacleKind,
   rectsOverlap,
   SPEED_STEP_PER_LEVEL,
@@ -86,6 +89,31 @@ test('shield protection lasts 15 seconds and counts down cleanly', () => {
   assert.ok(Math.abs(dino.shieldTimer - 11) < 0.001);
   stepDinoPhysics(dino, 15, INITIAL_SPEED, false, false, false);
   assert.equal(dino.shieldTimer, 0);
+});
+
+test('bigger obstacles and 2-3 obstacle combos remain comfortably jumpable at all levels', () => {
+  const apex = getMaxJumpApexHeight();
+  const groundKinds = ['cactus_small', 'cactus_tall', 'cactus_cluster', 'boulder', 'hurdle'] as const;
+  for (const k of groundKinds) {
+    const obs = createObstacle(1, k, 200, 0, 0.5);
+    assert.ok(obs.h + 45 < apex, `${k} height ${obs.h} must leave generous margin under apex ${apex}`);
+  }
+
+  // Level 1 never groups obstacles
+  assert.equal(pickGroupCount(1, INITIAL_SPEED, 'cactus_small', 0.01), 1);
+
+  // Higher levels group 2 or 3 ground obstacles while strictly fitting inside safe single-jump width
+  const s5 = computeTargetSpeed(5, 130);
+  const count2 = pickGroupCount(3, computeTargetSpeed(3, 70), 'cactus_small', 0.1);
+  const count3 = pickGroupCount(6, computeTargetSpeed(6, 160), 'cactus_small', 0.1);
+  assert.equal(count2, 2);
+  assert.equal(count3, 3);
+  assert.equal(pickGroupCount(6, s5, 'cactus_cluster', 0.05), 1);
+  assert.equal(pickGroupCount(6, s5, 'pterodactyl', 0.05), 1);
+
+  const small = createObstacle(1, 'cactus_small', 0, 0, 0.5);
+  const maxSafe = getMaxJumpableWidth(computeTargetSpeed(6, 160), small.h);
+  assert.ok(count3 * small.w + (count3 - 1) * 4 <= maxSafe);
 });
 
 test('dino jumps on buffered input and lands cleanly on ground', () => {

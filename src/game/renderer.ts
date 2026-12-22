@@ -472,9 +472,9 @@ function drawObstacle(
       drawCactus(ctx, obs.x + obs.w * 0.5, obs.y + obs.h, obs.w, obs.h, true);
       break;
     case 'cactus_cluster':
-      drawCactus(ctx, obs.x + 17, obs.y + obs.h, 28, 42, false);
-      drawCactus(ctx, obs.x + 41, obs.y + obs.h, 34, obs.h, true);
-      drawCactus(ctx, obs.x + 63, obs.y + obs.h, 26, 36, false);
+      drawCactus(ctx, obs.x + obs.w * 0.2, obs.y + obs.h, obs.w * 0.36, obs.h * 0.78, false);
+      drawCactus(ctx, obs.x + obs.w * 0.52, obs.y + obs.h, obs.w * 0.42, obs.h, true);
+      drawCactus(ctx, obs.x + obs.w * 0.82, obs.y + obs.h, obs.w * 0.34, obs.h * 0.68, false);
       break;
     case 'boulder':
       drawBoulder(ctx, obs);
@@ -499,7 +499,8 @@ function drawCactus(
   h: number,
   tall: boolean
 ): void {
-  const trunkW = tall ? 13 : 11;
+  const trunkW = tall ? Math.max(14, w * 0.28) : Math.max(12, w * 0.27);
+  const armW = Math.max(9, trunkW * 0.68);
   const topY = bottomY - h + 4;
 
   ctx.save();
@@ -513,29 +514,29 @@ function drawCactus(
     ctx.roundRect(cx - trunkW / 2, topY, trunkW, h - 2, trunkW / 2);
     // Left arm
     const ly = bottomY - h * 0.48;
-    ctx.roundRect(cx - w * 0.46, ly - 10, 8.5, 18, 4);
-    ctx.roundRect(cx - w * 0.46, ly + 1, w * 0.46, 8, 4);
+    ctx.roundRect(cx - w * 0.46, ly - 12, armW, 22, 4.5);
+    ctx.roundRect(cx - w * 0.46, ly + 1, w * 0.46, armW, 4.5);
     // Right arm
     const ry = bottomY - h * 0.62;
-    ctx.roundRect(cx + w * 0.46 - 8.5, ry - 12, 8.5, 20, 4);
-    ctx.roundRect(cx, ry + 1, w * 0.46, 8, 4);
+    ctx.roundRect(cx + w * 0.46 - armW, ry - 14, armW, 24, 4.5);
+    ctx.roundRect(cx, ry + 1, w * 0.46, armW, 4.5);
   };
 
   shape();
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 5.2;
   ctx.stroke();
 
   shape();
   ctx.fillStyle = '#166534';
   ctx.strokeStyle = '#052e16';
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.8;
   ctx.stroke();
   ctx.fill();
 
   // Sunlit highlight stripe down the left side of the trunk
   ctx.fillStyle = '#22c55e';
-  ctx.fillRect(cx - trunkW * 0.28, topY + 6, 3.2, h - 14);
+  ctx.fillRect(cx - trunkW * 0.28, topY + 7, Math.max(3.5, trunkW * 0.24), h - 16);
   ctx.restore();
 }
 
@@ -583,41 +584,42 @@ function drawHurdle(ctx: CanvasRenderingContext2D, obs: Obstacle): void {
   const x = obs.x;
   const y = obs.y;
   const bottomY = y + obs.h;
+  const barH = 19;
   ctx.save();
 
   // Strong dark metal legs
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(x + 5, y + 6, 6, obs.h - 6);
-  ctx.fillRect(x + obs.w - 11, y + 6, 6, obs.h - 6);
-  ctx.fillRect(x + 1, bottomY - 5, 14, 5);
-  ctx.fillRect(x + obs.w - 15, bottomY - 5, 14, 5);
+  ctx.fillRect(x + 6, y + 7, 7, obs.h - 7);
+  ctx.fillRect(x + obs.w - 13, y + 7, 7, obs.h - 7);
+  ctx.fillRect(x + 1, bottomY - 6, 17, 6);
+  ctx.fillRect(x + obs.w - 18, bottomY - 6, 17, 6);
 
   // High-visibility safety orange & white striped crossbar
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4.5;
-  roundRect(ctx, x + 1, y + 2, obs.w - 2, 16, 3);
+  ctx.lineWidth = 5;
+  roundRect(ctx, x + 1, y + 2, obs.w - 2, barH, 3.5);
   ctx.stroke();
 
   ctx.fillStyle = '#ea580c';
   ctx.strokeStyle = '#1c1917';
-  ctx.lineWidth = 2.4;
-  roundRect(ctx, x + 1, y + 2, obs.w - 2, 16, 3);
+  ctx.lineWidth = 2.5;
+  roundRect(ctx, x + 1, y + 2, obs.w - 2, barH, 3.5);
   ctx.fill();
   ctx.stroke();
 
   // Bold white diagonal warning stripes
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x + 2, y + 3, obs.w - 4, 14);
+  ctx.rect(x + 2, y + 3, obs.w - 4, barH - 2);
   ctx.clip();
   ctx.fillStyle = '#f8fafc';
-  for (let i = -1; i < 4; i++) {
+  for (let i = -1; i < 5; i++) {
     const sx = x + i * 16;
     ctx.beginPath();
-    ctx.moveTo(sx, y + 18);
-    ctx.lineTo(sx + 7, y + 2);
-    ctx.lineTo(sx + 13, y + 2);
-    ctx.lineTo(sx + 6, y + 18);
+    ctx.moveTo(sx, y + barH + 2);
+    ctx.lineTo(sx + 8, y + 2);
+    ctx.lineTo(sx + 14, y + 2);
+    ctx.lineTo(sx + 6, y + barH + 2);
     ctx.closePath();
     ctx.fill();
   }
@@ -637,6 +639,7 @@ function drawPterodactyl(
 
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.scale(1.16, 1.16);
   ctx.lineJoin = 'round';
 
   // Wings (high-contrast deep terracotta/crimson against bright sky!)
@@ -701,6 +704,7 @@ function drawBird(
 
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.scale(1.17, 1.17);
   ctx.fillStyle = '#1e293b';
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 1.6;

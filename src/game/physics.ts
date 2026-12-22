@@ -154,6 +154,65 @@ export function getFullJumpAirTime(): number {
   return (2 * Math.abs(JUMP_VELOCITY)) / GRAVITY;
 }
 
+export function getMaxJumpApexHeight(): number {
+  return (JUMP_VELOCITY * JUMP_VELOCITY) / (2 * GRAVITY);
+}
+
+/**
+ * Maximum horizontal obstacle width Rex can cleanly clear in one jump
+ * over an obstacle of the given height at the current running speed.
+ * Uses a conservative 72% safety factor so every combo stays fun and fair!
+ */
+export function getMaxJumpableWidth(speed: number, obstacleHeight: number): number {
+  const v0 = Math.abs(JUMP_VELOCITY);
+  const disc = v0 * v0 - 2 * GRAVITY * obstacleHeight;
+  if (disc <= 0) return 0;
+  const timeAbove = (2 * Math.sqrt(disc)) / GRAVITY;
+  return speed * timeAbove * 0.72;
+}
+
+/**
+ * Chooses how many ground obstacles to group closely together (1, 2, or 3)
+ * as levels climb—never exceeding Rex's safe single-jump clearance!
+ */
+export function pickGroupCount(
+  level: number,
+  speed: number,
+  baseKind: ObstacleKind,
+  roll: number
+): number {
+  if (
+    level <= 1 ||
+    baseKind === 'cactus_cluster' ||
+    baseKind === 'pterodactyl' ||
+    baseKind === 'bird'
+  ) {
+    return 1;
+  }
+
+  let desired = 1;
+  if (level === 2) {
+    desired = roll < 0.36 ? 2 : 1;
+  } else if (level <= 4) {
+    desired = roll < 0.5 ? 2 : 1;
+  } else {
+    if (roll < 0.28) desired = 3;
+    else if (roll < 0.72) desired = 2;
+    else desired = 1;
+  }
+
+  if (desired <= 1) return 1;
+
+  // Estimate maximum height/width for tight spacing so combos stay 100% jumpable
+  const probe = createObstacle(0, baseKind, 0, 0, 0.5);
+  const maxSafeW = getMaxJumpableWidth(speed, probe.h);
+  const spacing = 4;
+  while (desired > 1 && desired * probe.w + (desired - 1) * spacing > maxSafeW) {
+    desired -= 1;
+  }
+  return desired;
+}
+
 /**
  * Calculates minimum gap between obstacles. Tightens steadily every level
  * so each stage feels noticeably harder while remaining mathematically jumpable!
@@ -214,58 +273,58 @@ export function createObstacle(
 
   switch (kind) {
     case 'cactus_small':
-      w = 34;
-      h = 46;
+      w = 42;
+      h = 58;
       y = GROUND_Y - h;
-      hitInsetX = 8;
-      hitInsetTop = 9;
+      hitInsetX = 9;
+      hitInsetTop = 10;
       break;
     case 'cactus_tall':
-      w = 42;
-      h = 68;
+      w = 52;
+      h = 82;
       y = GROUND_Y - h;
-      hitInsetX = 10;
-      hitInsetTop = 12;
+      hitInsetX = 11;
+      hitInsetTop = 13;
       break;
     case 'cactus_cluster':
-      w = 78;
+      w = 96;
+      h = 68;
+      y = GROUND_Y - h;
+      hitInsetX = 12;
+      hitInsetTop = 12;
+      break;
+    case 'boulder':
+      w = 58;
       h = 54;
       y = GROUND_Y - h;
       hitInsetX = 10;
-      hitInsetTop = 11;
-      break;
-    case 'boulder':
-      w = 46;
-      h = 42;
-      y = GROUND_Y - h;
-      hitInsetX = 8;
-      hitInsetTop = 9;
+      hitInsetTop = 10;
       break;
     case 'hurdle':
-      w = 48;
-      h = 44;
+      w = 60;
+      h = 56;
       y = GROUND_Y - h;
-      hitInsetX = 7;
-      hitInsetTop = 6;
+      hitInsetX = 9;
+      hitInsetTop = 8;
       break;
     case 'pterodactyl': {
-      w = 60;
-      h = 38;
+      w = 70;
+      h = 44;
       // 3 distinct flight heights: mid (duck under!), low (jump over), high (run under)
-      const altitude = laneRoll < 0.48 ? 32 : laneRoll < 0.84 ? 12 : 96;
+      const altitude = laneRoll < 0.48 ? 32 : laneRoll < 0.84 ? 12 : 104;
       y = GROUND_Y - altitude - h;
-      hitInsetX = 10;
-      hitInsetTop = 8;
+      hitInsetX = 12;
+      hitInsetTop = 9;
       hitInsetBottom = 4;
       break;
     }
     case 'bird': {
-      w = 46;
-      h = 32;
-      const altitude = laneRoll < 0.58 ? 32 : 88;
+      w = 54;
+      h = 38;
+      const altitude = laneRoll < 0.58 ? 32 : 96;
       y = GROUND_Y - altitude - h;
-      hitInsetX = 8;
-      hitInsetTop = 7;
+      hitInsetX = 9;
+      hitInsetTop = 8;
       hitInsetBottom = 4;
       break;
     }

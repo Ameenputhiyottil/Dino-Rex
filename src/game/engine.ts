@@ -16,11 +16,13 @@ import {
   getDinoHitbox,
   getLevelFromElapsed,
   getLevelProgressFromElapsed,
+  getMaxJumpableWidth,
   getMaxSpawnGap,
   getMinSafeGap,
   getObstacleCauseLabel,
   getObstacleHitbox,
   lerp,
+  pickGroupCount,
   pickObstacleKind,
   rectsOverlap,
   stepDinoPhysics,
@@ -580,20 +582,65 @@ export class GameEngine {
 
   private spawnNextWave(): void {
     const roll = Math.random();
-    const kind = pickObstacleKind(this.level, roll);
+    const firstKind = pickObstacleKind(this.level, roll);
     const laneRoll = Math.random();
-    const obs = createObstacle(this.nextId++, kind, this.nextSpawnX, Math.floor(Math.random() * 3), laneRoll);
-    this.obstacles.push(obs);
+    const groupCount = pickGroupCount(this.level, this.speed, firstKind, Math.random());
+    const innerSpacing = 4;
 
-    const minGap = getMinSafeGap(this.speed, this.lastObstacleKind, this.level);
+    let cursorX = this.nextSpawnX;
+    const groupStartX = cursorX;
+    let groupTopY = GROUND_Y;
+    let lastKind: ObstacleKind = firstKind;
+
+    for (let i = 0; i < groupCount; i++) {
+      let pieceKind: ObstacleKind = firstKind;
+      if (i > 0 && this.level >= 3 && Math.random() < 0.45) {
+        // Fun mixed combos at higher levels (only ground-safe types)
+        const pool: ObstacleKind[] =
+          this.level >= 6
+            ? ['cactus_small', 'boulder', 'hurdle', 'cactus_tall']
+            : ['cactus_small', 'boulder', 'hurdle'];
+        pieceKind = pool[Math.floor(Math.random() * pool.length)];
+      }
+      const piece = createObstacle(
+        this.nextId++,
+        pieceKind,
+        cursorX,
+        Math.floor(Math.random() * 3),
+        laneRoll
+      );
+
+      // Ensure mixed combos never exceed Rex's safe single-jump width
+      if (i > 0) {
+        const tallest = Math.max(GROUND_Y - groupTopY, piece.h);
+        const totalW = cursorX + piece.w - groupStartX;
+        if (totalW > getMaxJumpableWidth(this.speed, tallest)) {
+          break;
+        }
+      }
+
+      this.obstacles.push(piece);
+      groupTopY = Math.min(groupTopY, piece.y);
+      lastKind = pieceKind;
+      cursorX += piece.w + (i < groupCount - 1 ? innerSpacing : 0);
+    }
+
+    const groupTotalW = Math.max(40, cursorX - groupStartX);
+    const minGap = getMinSafeGap(this.speed, lastKind, this.level);
     const maxGap = getMaxSpawnGap(this.speed, this.level);
-    const gap = lerp(minGap, maxGap, Math.random());
+    const comboExtra = groupCount > 1 ? 32 * (groupCount - 1) : 0;
+    const gap = lerp(minGap, maxGap, Math.random()) + comboExtra;
 
-    // Place golden coin arcs cleanly over obstacles to visually reinforce jump arcs!
+    // Place golden coin arcs cleanly over the obstacle group to reward clearing big combos!
     if (Math.random() < 0.65) {
-      const overObs = Math.random() < 0.65 && kind !== 'pterodactyl' && kind !== 'bird';
-      const coinX = overObs ? obs.x + obs.w * 0.5 - 12 : obs.x + obs.w + gap * 0.46;
-      const coinY = overObs ? Math.min(obs.y - 44, GROUND_Y - 116) : GROUND_Y - 64 - Math.random() * 30;
+      const overObs =
+        Math.random() < 0.68 && firstKind !== 'pterodactyl' && firstKind !== 'bird';
+      const coinX = overObs
+        ? groupStartX + groupTotalW * 0.5 - 12
+        : groupStartX + groupTotalW + gap * 0.46;
+      const coinY = overObs
+        ? Math.min(groupTopY - 40, GROUND_Y - 134)
+        : GROUND_Y - 68 - Math.random() * 34;
       const scoreMultChance = this.dino.doubleScoreTimer > 0 ? 0.02 : 0.06;
       const coinMultChance = this.dino.doubleCoinsTimer > 0 ? 0.02 : 0.06;
       const rollPickup = Math.random();
@@ -608,8 +655,8 @@ export class GameEngine {
       this.collectibles.push(createCollectible(this.nextId++, coinX, coinY, pickupKind));
     }
 
-    this.lastObstacleKind = kind;
-    this.nextSpawnX = obs.x + obs.w + gap;
+    this.lastObstacleKind = lastKind;
+    this.nextSpawnX = groupStartX + groupTotalW + gap;
   }
 
   private updateScenery(scrollDelta: number): void {
