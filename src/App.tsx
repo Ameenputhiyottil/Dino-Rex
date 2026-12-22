@@ -135,7 +135,7 @@ export default function App() {
       <canvas
         ref={canvasRef}
         data-testid="game-canvas"
-        aria-label="Dino Run game playfield"
+        aria-label="Dino Rex game playfield"
         className="block w-full h-full cursor-pointer"
       />
 

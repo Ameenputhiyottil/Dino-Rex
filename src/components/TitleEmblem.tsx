@@ -2,14 +2,14 @@ export function TitleEmblem() {
   return (
     <div className="flex flex-col items-center select-none animate-gentle-bob">
       <svg
-        viewBox="0 0 420 108"
-        className="w-[300px] sm:w-[390px] md:w-[440px] h-auto"
+        viewBox="0 0 440 108"
+        className="w-[310px] sm:w-[400px] md:w-[460px] h-auto"
         role="img"
-        aria-label="Dino Run"
+        aria-label="Dino Rex"
       >
         <g>
           <text
-            x="210"
+            x="220"
             y="74"
             textAnchor="middle"
             aria-hidden="true"
@@ -20,10 +20,10 @@ export function TitleEmblem() {
             fill="#0f172a"
             opacity="0.22"
           >
-            Dino Run
+            Dino Rex
           </text>
           <text
-            x="210"
+            x="220"
             y="70"
             textAnchor="middle"
             fontFamily="'Fraunces', Georgia, serif"
@@ -35,13 +35,13 @@ export function TitleEmblem() {
             strokeWidth="10"
             paintOrder="stroke fill"
           >
-            Dino Run
+            Dino Rex
           </text>
         </g>
 
-        <g transform="translate(210 95)">
+        <g transform="translate(220 95)">
           <path
-            d="M-118 0 L-92 0 M92 0 L118 0"
+            d="M-162 0 L-136 0 M136 0 L162 0"
             stroke="#334155"
             strokeWidth="2.2"
             strokeLinecap="round"
@@ -54,10 +54,10 @@ export function TitleEmblem() {
             fontFamily="'Outfit', sans-serif"
             fontSize="13.5"
             fontWeight="700"
-            letterSpacing="3.2"
+            letterSpacing="3"
             fill="#1e293b"
           >
-            INFINITE LEVELS
+            PLAY • RUN • SURVIVE
           </text>
         </g>
       </svg>
