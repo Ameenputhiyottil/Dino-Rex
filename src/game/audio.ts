@@ -195,6 +195,26 @@ export class SoundEngine {
     });
   }
 
+  playDoubleCoinsPickup(): void {
+    const ctx = this.getReadyCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [783.99, 987.77, 1174.66, 1567.98].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.038;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.095, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.23);
+    });
+  }
+
   playLevelUp(): void {
     const ctx = this.getReadyCtx();
     if (!ctx) return;

@@ -10,7 +10,11 @@ import {
 } from './components/HudIcons';
 import { TitleEmblem } from './components/TitleEmblem';
 import { GameEngine } from './game/engine';
-import { DOUBLE_SCORE_DURATION_SEC, type HudState } from './game/types';
+import {
+  DOUBLE_COINS_DURATION_SEC,
+  DOUBLE_SCORE_DURATION_SEC,
+  type HudState,
+} from './game/types';
 
 const INITIAL_HUD: HudState = {
   phase: 'title',
@@ -21,6 +25,7 @@ const INITIAL_HUD: HudState = {
   coins: 0,
   hasShield: false,
   doubleScoreActive: false,
+  doubleCoinsActive: false,
   isNight: false,
   muted: false,
   snapshot: null,
@@ -34,6 +39,7 @@ export default function App() {
   const paceRef = useRef<HTMLSpanElement | null>(null);
   const levelBarRef = useRef<HTMLDivElement | null>(null);
   const doubleBarRef = useRef<HTMLDivElement | null>(null);
+  const doubleCoinsBarRef = useRef<HTMLDivElement | null>(null);
   const [hud, setHud] = useState<HudState>(INITIAL_HUD);
 
   useEffect(() => {
@@ -49,7 +55,7 @@ export default function App() {
         setHud(nextState);
       },
       autoStart,
-      (score, best, pace, levelProgress, doubleScoreTimer) => {
+      (score, best, pace, levelProgress, doubleScoreTimer, doubleCoinsTimer) => {
         if (scoreRef.current) {
           scoreRef.current.textContent = score.toString().padStart(5, '0');
         }
@@ -65,6 +71,10 @@ export default function App() {
         if (doubleBarRef.current) {
           const pct = Math.max(0, Math.min(100, (doubleScoreTimer / DOUBLE_SCORE_DURATION_SEC) * 100));
           doubleBarRef.current.style.width = `${pct.toFixed(1)}%`;
+        }
+        if (doubleCoinsBarRef.current) {
+          const pct = Math.max(0, Math.min(100, (doubleCoinsTimer / DOUBLE_COINS_DURATION_SEC) * 100));
+          doubleCoinsBarRef.current.style.width = `${pct.toFixed(1)}%`;
         }
       }
     );
@@ -258,6 +268,26 @@ export default function App() {
                     <div className="w-10 h-1 rounded-full bg-[#0f172a]/20 overflow-hidden">
                       <div
                         ref={doubleBarRef}
+                        className="h-full bg-[#a78bfa] rounded-full"
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {hud.doubleCoinsActive && (
+                  <div
+                    className="flex flex-col items-center pt-2 gap-1"
+                    aria-label="2x coin multiplier active"
+                    data-testid="hud-double-coins"
+                  >
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#fbbf24] text-[#451a03] border border-[#451a03] font-score text-xs font-extrabold leading-none shadow-sm">
+                      <CoinIcon className="w-3 h-3" />
+                      <span>2×</span>
+                    </span>
+                    <div className="w-11 h-1 rounded-full bg-[#0f172a]/20 overflow-hidden">
+                      <div
+                        ref={doubleCoinsBarRef}
                         className="h-full bg-[#f59e0b] rounded-full"
                         style={{ width: '100%' }}
                       />

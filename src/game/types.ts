@@ -9,7 +9,7 @@ export type ObstacleKind =
   | 'pterodactyl'
   | 'bird';
 
-export type CollectibleKind = 'coin' | 'shield' | 'double_score';
+export type CollectibleKind = 'coin' | 'shield' | 'double_score' | 'double_coins';
 
 export interface Rect {
   x: number;
@@ -37,6 +37,7 @@ export interface DinoState {
   isBlinking: boolean;
   hasShield: boolean;
   doubleScoreTimer: number;
+  doubleCoinsTimer: number;
   invulnTimer: number;
   hurtTimer: number;
   flashTimer: number;
@@ -112,6 +113,7 @@ export interface HudState {
   coins: number;
   hasShield: boolean;
   doubleScoreActive: boolean;
+  doubleCoinsActive: boolean;
   isNight: boolean;
   muted: boolean;
   snapshot: RunSnapshot | null;
@@ -159,6 +161,7 @@ export const DINO_DUCK_HEIGHT = 35;
 export const COIN_POINTS = 25;
 export const CLOSE_CALL_POINTS = 30;
 export const DOUBLE_SCORE_DURATION_SEC = 10;
+export const DOUBLE_COINS_DURATION_SEC = 10;
 export const DISTANCE_SCORE_RATE = 0.035;
 
 export const STORAGE_BEST_KEY = 'dino_run_best_score_v1';

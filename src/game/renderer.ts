@@ -465,6 +465,49 @@ function drawCollectible(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('2×', 0, 1);
+  } else if (c.kind === 'double_coins') {
+    const pulse = 1 + Math.sin(timeSec * 7.2 + 1) * 0.08;
+    // Warm gleaming golden aura
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.36)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(pulse, pulse);
+    // Offset back gold coin to visually signify "double coins"
+    ctx.beginPath();
+    ctx.arc(4.5, -3.5, 11.5, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#d97706';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 2.2;
+    ctx.fill();
+    ctx.stroke();
+
+    // Front bright gold coin badge marked 2×
+    ctx.beginPath();
+    ctx.arc(-1.5, 1.5, 12.2, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4.2;
+    ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 2.3;
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(-1.5, 1.5, 8.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#78350f';
+    ctx.font = '800 10.5px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('2×', -1.2, 2.2);
   } else {
     // Crisp gleaming golden coin
     const spin = Math.max(0.32, Math.abs(Math.cos(timeSec * 3.8 + c.phaseOffset)));
@@ -781,11 +824,26 @@ function drawRex(
     ctx.save();
     const cy = isDuck ? -20 : -30;
     const pulse = 1 + Math.sin(timeSec * 9) * 0.06;
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
+    ctx.strokeStyle = 'rgba(124, 58, 237, 0.72)';
     ctx.lineWidth = 2.4;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.arc(0, cy, (dino.hasShield ? 45 : 39) * pulse, timeSec * 1.8, timeSec * 1.8 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  if (!isDead && dino.doubleCoinsTimer > 0) {
+    ctx.save();
+    const cy = isDuck ? -20 : -30;
+    const pulse = 1 + Math.sin(timeSec * 8 + 1.4) * 0.05;
+    const r = (dino.doubleScoreTimer > 0 ? (dino.hasShield ? 50 : 45) : dino.hasShield ? 45 : 39) * pulse;
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.arc(0, cy, r, -timeSec * 1.5, -timeSec * 1.5 + Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();

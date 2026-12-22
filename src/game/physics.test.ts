@@ -10,6 +10,7 @@ import {
   createObstacle,
   getBlendedPalette,
   getCloseCallBonus,
+  getCoinAmount,
   getCoinBonus,
   getFullJumpAirTime,
   getJumpCueDistance,
@@ -28,7 +29,13 @@ import {
   SPEED_STEP_PER_LEVEL,
   stepDinoPhysics,
 } from './physics';
-import { DOUBLE_SCORE_DURATION_SEC, GROUND_Y, INITIAL_SPEED, MAX_SPEED } from './types';
+import {
+  DOUBLE_COINS_DURATION_SEC,
+  DOUBLE_SCORE_DURATION_SEC,
+  GROUND_Y,
+  INITIAL_SPEED,
+  MAX_SPEED,
+} from './types';
 
 test('2x score multiplier doubles pace, distance score, coins, and close calls while active', () => {
   const normalPace = computePaceMultiplier(2, 353, false);
@@ -51,6 +58,21 @@ test('2x score multiplier doubles pace, distance score, coins, and close calls w
   assert.ok(Math.abs(dino.doubleScoreTimer - (DOUBLE_SCORE_DURATION_SEC - 1.5)) < 0.001);
   stepDinoPhysics(dino, 20, INITIAL_SPEED, false, false, false);
   assert.equal(dino.doubleScoreTimer, 0);
+});
+
+test('2x coin multiplier doubles coins collected and counts down cleanly', () => {
+  assert.equal(getCoinAmount(false), 1);
+  assert.equal(getCoinAmount(true), 2);
+
+  const pickup = createCollectible(8, 260, GROUND_Y - 82, 'double_coins');
+  assert.equal(pickup.kind, 'double_coins');
+
+  const dino = createInitialDino(140);
+  dino.doubleCoinsTimer = DOUBLE_COINS_DURATION_SEC;
+  stepDinoPhysics(dino, 2.5, INITIAL_SPEED, false, false, false);
+  assert.ok(Math.abs(dino.doubleCoinsTimer - (DOUBLE_COINS_DURATION_SEC - 2.5)) < 0.001);
+  stepDinoPhysics(dino, 20, INITIAL_SPEED, false, false, false);
+  assert.equal(dino.doubleCoinsTimer, 0);
 });
 
 test('dino jumps on buffered input and lands cleanly on ground', () => {

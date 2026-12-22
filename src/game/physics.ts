@@ -54,6 +54,7 @@ export function createInitialDino(x: number): DinoState {
     isBlinking: false,
     hasShield: false,
     doubleScoreTimer: 0,
+    doubleCoinsTimer: 0,
     invulnTimer: 0,
     hurtTimer: 0,
     flashTimer: 0,
@@ -376,6 +377,10 @@ export function getCoinBonus(level: number, isDoubleScore = false): number {
   return isDoubleScore ? base * 2 : base;
 }
 
+export function getCoinAmount(isDoubleCoins = false): number {
+  return isDoubleCoins ? 2 : 1;
+}
+
 export function getCloseCallBonus(level: number, isDoubleScore = false): number {
   const base = CLOSE_CALL_POINTS + Math.min(60, (level - 1) * 6);
   return isDoubleScore ? base * 2 : base;
@@ -397,6 +402,7 @@ export function stepDinoPhysics(
   if (dino.jumpBufferTimer > 0) dino.jumpBufferTimer = Math.max(0, dino.jumpBufferTimer - dt);
   if (dino.invulnTimer > 0) dino.invulnTimer = Math.max(0, dino.invulnTimer - dt);
   if (dino.doubleScoreTimer > 0) dino.doubleScoreTimer = Math.max(0, dino.doubleScoreTimer - dt);
+  if (dino.doubleCoinsTimer > 0) dino.doubleCoinsTimer = Math.max(0, dino.doubleCoinsTimer - dt);
   if (dino.hurtTimer > 0) dino.hurtTimer = Math.max(0, dino.hurtTimer - dt);
   if (dino.flashTimer > 0) dino.flashTimer = Math.max(0, dino.flashTimer - dt);
 

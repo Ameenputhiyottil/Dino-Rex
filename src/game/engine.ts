@@ -11,6 +11,7 @@ import {
   createObstacle,
   getBlendedPalette,
   getCloseCallBonus,
+  getCoinAmount,
   getCoinBonus,
   getDinoHitbox,
   getLevelFromElapsed,
@@ -26,6 +27,7 @@ import {
 } from './physics';
 import { renderScene } from './renderer';
 import {
+  DOUBLE_COINS_DURATION_SEC,
   DOUBLE_SCORE_DURATION_SEC,
   GROUND_Y,
   INITIAL_SPEED,
@@ -75,7 +77,8 @@ export class GameEngine {
     best: number,
     pace: number,
     levelProgress: number,
-    doubleScoreTimer: number
+    doubleScoreTimer: number,
+    doubleCoinsTimer: number
   ) => void;
   private sound: SoundEngine;
   private particles: ParticleSystem;
@@ -115,7 +118,7 @@ export class GameEngine {
   private lastHudLevel = -1;
   private lastIsNight = false;
   private lastDoubleScoreActive = false;
-  private waveCount = 0;
+  private lastDoubleCoinsActive = false;
   private snapshot: RunSnapshot | null = null;
 
   private dino: DinoState;
@@ -141,7 +144,8 @@ export class GameEngine {
       best: number,
       pace: number,
       levelProgress: number,
-      doubleScoreTimer: number
+      doubleScoreTimer: number,
+      doubleCoinsTimer: number
     ) => void
   ) {
     this.canvas = canvas;
@@ -427,7 +431,7 @@ export class GameEngine {
     this.lastHudLevel = -1;
     this.lastIsNight = false;
     this.lastDoubleScoreActive = false;
-    this.waveCount = 0;
+    this.lastDoubleCoinsActive = false;
 
     this.obstacles = [];
     this.collectibles = [];
@@ -510,6 +514,7 @@ export class GameEngine {
     const intScore = Math.floor(this.score);
     const liveBest = Math.max(this.bestScore, this.phase === 'playing' ? intScore : this.bestScore);
     const isDouble = this.dino.doubleScoreTimer > 0;
+    const isDoubleCoins = this.dino.doubleCoinsTimer > 0;
     const pace = computePaceMultiplier(this.level, this.speed, isDouble);
     const levelProgress = this.phase === 'title' ? 0 : getLevelProgressFromElapsed(this.elapsedRunSec);
     const palette = getBlendedPalette(this.phase === 'title' ? 1 : this.level, levelProgress);
@@ -518,11 +523,19 @@ export class GameEngine {
       !force &&
       this.level === this.lastHudLevel &&
       palette.isNight === this.lastIsNight &&
-      isDouble === this.lastDoubleScoreActive
+      isDouble === this.lastDoubleScoreActive &&
+      isDoubleCoins === this.lastDoubleCoinsActive
     ) {
-      if (intScore === this.lastHudScore && !isDouble) return;
+      if (intScore === this.lastHudScore && !isDouble && !isDoubleCoins) return;
       this.lastHudScore = intScore;
-      this.onScoreTick?.(intScore, liveBest, pace, levelProgress, this.dino.doubleScoreTimer);
+      this.onScoreTick?.(
+        intScore,
+        liveBest,
+        pace,
+        levelProgress,
+        this.dino.doubleScoreTimer,
+        this.dino.doubleCoinsTimer
+      );
       return;
     }
 
@@ -530,7 +543,15 @@ export class GameEngine {
     this.lastHudLevel = this.level;
     this.lastIsNight = palette.isNight;
     this.lastDoubleScoreActive = isDouble;
-    this.onScoreTick?.(intScore, liveBest, pace, levelProgress, this.dino.doubleScoreTimer);
+    this.lastDoubleCoinsActive = isDoubleCoins;
+    this.onScoreTick?.(
+      intScore,
+      liveBest,
+      pace,
+      levelProgress,
+      this.dino.doubleScoreTimer,
+      this.dino.doubleCoinsTimer
+    );
     this.onHudChange({
       phase: this.phase,
       score: intScore,
@@ -540,6 +561,7 @@ export class GameEngine {
       coins: this.coins,
       hasShield: this.dino.hasShield,
       doubleScoreActive: isDouble,
+      doubleCoinsActive: isDoubleCoins,
       isNight: palette.isNight,
       muted: this.sound.isMuted(),
       snapshot: this.snapshot,
@@ -557,17 +579,19 @@ export class GameEngine {
     const maxGap = getMaxSpawnGap(this.speed, this.level);
     const gap = lerp(minGap, maxGap, Math.random());
 
-    this.waveCount += 1;
     // Place golden coin arcs cleanly over obstacles to visually reinforce jump arcs!
-    const forceEarlyDouble = this.waveCount === 4 && this.dino.doubleScoreTimer <= 0;
-    if (forceEarlyDouble || Math.random() < 0.65) {
+    if (Math.random() < 0.65) {
       const overObs = Math.random() < 0.65 && kind !== 'pterodactyl' && kind !== 'bird';
       const coinX = overObs ? obs.x + obs.w * 0.5 - 12 : obs.x + obs.w + gap * 0.46;
       const coinY = overObs ? Math.min(obs.y - 44, GROUND_Y - 116) : GROUND_Y - 64 - Math.random() * 30;
-      const doubleChance = this.dino.doubleScoreTimer > 0 ? 0.06 : 0.18;
+      const scoreMultChance = this.dino.doubleScoreTimer > 0 ? 0.02 : 0.06;
+      const coinMultChance = this.dino.doubleCoinsTimer > 0 ? 0.02 : 0.06;
+      const rollPickup = Math.random();
       let pickupKind: CollectibleKind = 'coin';
-      if (forceEarlyDouble || Math.random() < doubleChance) {
+      if (rollPickup < scoreMultChance) {
         pickupKind = 'double_score';
+      } else if (rollPickup < scoreMultChance + coinMultChance) {
+        pickupKind = 'double_coins';
       } else if (!this.dino.hasShield && this.level >= 2 && Math.random() < 0.12) {
         pickupKind = 'shield';
       }
@@ -820,25 +844,41 @@ export class GameEngine {
             y: c.y - 6,
             vy: -52,
             text: '2× Score!',
+            color: '#e9d5ff',
+            life: 0,
+            maxLife: 1.1,
+          });
+          this.emitHud(true);
+        } else if (c.kind === 'double_coins') {
+          this.dino.doubleCoinsTimer = DOUBLE_COINS_DURATION_SEC;
+          this.sound.playDoubleCoinsPickup();
+          this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, false);
+          this.popups.push({
+            x: c.x + c.w / 2,
+            y: c.y - 6,
+            vy: -52,
+            text: '2× Coins!',
             color: '#fde047',
             life: 0,
             maxLife: 1.1,
           });
           this.emitHud(true);
         } else {
+          const isDoubleCoins = this.dino.doubleCoinsTimer > 0;
+          const coinAmt = getCoinAmount(isDoubleCoins);
           const bonus = getCoinBonus(this.level, this.dino.doubleScoreTimer > 0);
           this.score += bonus;
-          this.coins += 1;
+          this.coins += coinAmt;
           this.sound.playCoin();
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, false);
           this.popups.push({
             x: c.x + c.w / 2,
             y: c.y - 4,
             vy: -44,
-            text: `+${bonus}`,
+            text: isDoubleCoins ? `+${bonus} · 2c` : `+${bonus}`,
             color: '#fde047',
             life: 0,
-            maxLife: 0.7,
+            maxLife: 0.72,
           });
           this.emitHud(true);
         }
