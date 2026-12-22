@@ -52,7 +52,7 @@ export function createInitialDino(x: number): DinoState {
     scaleY: 1,
     blinkTimer: 2.2,
     isBlinking: false,
-    hasShield: false,
+    shieldTimer: 0,
     doubleScoreTimer: 0,
     doubleCoinsTimer: 0,
     invulnTimer: 0,
@@ -63,13 +63,13 @@ export function createInitialDino(x: number): DinoState {
 }
 
 /**
- * Fixed-length infinite levels! Each level lasts exactly 25 seconds of active play.
- * Level 1: 0–25s, Level 2: 25–50s, Level 3: 50–75s, Level 4: 75–100s...
+ * Fixed-length infinite levels! Each level lasts exactly 30 seconds of active play.
+ * Level 1: 0–30s, Level 2: 30–60s, Level 3: 60–90s, Level 4: 90–120s...
  */
-export const LEVEL_DURATION_SEC = 25;
+export const LEVEL_DURATION_SEC = 30;
 export const BASE_LEVEL_SPAN = 600;
 export const LEVEL_SPAN_INCREMENT = 200;
-export const SPEED_STEP_PER_LEVEL = 28;
+export const SPEED_STEP_PER_LEVEL = 36;
 
 export function getLevelFromElapsed(elapsedSec: number): number {
   return Math.floor(Math.max(0, elapsedSec) / LEVEL_DURATION_SEC) + 1;
@@ -155,21 +155,21 @@ export function getFullJumpAirTime(): number {
 }
 
 /**
- * Calculates minimum gap between obstacles. Tightens gradually across levels
- * while remaining mathematically jumpable from ground!
+ * Calculates minimum gap between obstacles. Tightens steadily every level
+ * so each stage feels noticeably harder while remaining mathematically jumpable!
  */
 export function getMinSafeGap(speed: number, prevKind: ObstacleKind | null, level: number): number {
   const jumpSpan = getFullJumpAirTime() * speed;
-  const difficulty = clamp((level - 1) / 18, 0, 1);
-  const floorFactor = lerp(0.64, 0.44, difficulty);
+  const difficulty = clamp((level - 1) / 14, 0, 1);
+  const floorFactor = lerp(0.66, 0.4, difficulty);
   const wideExtra = prevKind === 'cactus_cluster' ? 0.08 : 0;
-  return Math.max(225, jumpSpan * (floorFactor + wideExtra) + speed * lerp(0.18, 0.08, difficulty));
+  return Math.max(225, jumpSpan * (floorFactor + wideExtra) + speed * lerp(0.19, 0.07, difficulty));
 }
 
 export function getMaxSpawnGap(speed: number, level: number): number {
-  const difficulty = clamp((level - 1) / 18, 0, 1);
+  const difficulty = clamp((level - 1) / 14, 0, 1);
   const baseMin = getMinSafeGap(speed, null, level);
-  const spread = lerp(300, 110, difficulty);
+  const spread = lerp(310, 75, difficulty);
   return baseMin + spread;
 }
 
@@ -290,7 +290,7 @@ export function createObstacle(
 }
 
 /**
- * Introduces more obstacle types progressively by level.
+ * Introduces tougher obstacles and denser mixes progressively with every level tier.
  */
 export function pickObstacleKind(level: number, roll: number): ObstacleKind {
   if (level <= 1) {
@@ -311,13 +311,31 @@ export function pickObstacleKind(level: number, roll: number): ObstacleKind {
     if (roll < 0.86) return 'cactus_cluster';
     return 'pterodactyl';
   }
-  // Level 4+ full classic & airborne challenge mix
-  if (roll < 0.14) return 'cactus_small';
-  if (roll < 0.28) return 'cactus_tall';
+  if (level <= 5) {
+    // Level 4-5: full classic & airborne challenge mix
+    if (roll < 0.14) return 'cactus_small';
+    if (roll < 0.28) return 'cactus_tall';
+    if (roll < 0.42) return 'cactus_cluster';
+    if (roll < 0.54) return 'boulder';
+    if (roll < 0.68) return 'hurdle';
+    if (roll < 0.85) return 'pterodactyl';
+    return 'bird';
+  }
+  if (level <= 7) {
+    // Level 6-7: hard mix favoring wide clusters, tall cacti, hurdles, and flyers
+    if (roll < 0.08) return 'cactus_small';
+    if (roll < 0.24) return 'cactus_tall';
+    if (roll < 0.44) return 'cactus_cluster';
+    if (roll < 0.52) return 'boulder';
+    if (roll < 0.66) return 'hurdle';
+    if (roll < 0.84) return 'pterodactyl';
+    return 'bird';
+  }
+  // Level 8+: intense endless mix dominated by clusters, tall obstacles, and rapid flyers
+  if (roll < 0.18) return 'cactus_tall';
   if (roll < 0.42) return 'cactus_cluster';
-  if (roll < 0.54) return 'boulder';
-  if (roll < 0.68) return 'hurdle';
-  if (roll < 0.85) return 'pterodactyl';
+  if (roll < 0.58) return 'hurdle';
+  if (roll < 0.8) return 'pterodactyl';
   return 'bird';
 }
 
@@ -401,6 +419,7 @@ export function stepDinoPhysics(
   if (dino.coyoteTimer > 0) dino.coyoteTimer = Math.max(0, dino.coyoteTimer - dt);
   if (dino.jumpBufferTimer > 0) dino.jumpBufferTimer = Math.max(0, dino.jumpBufferTimer - dt);
   if (dino.invulnTimer > 0) dino.invulnTimer = Math.max(0, dino.invulnTimer - dt);
+  if (dino.shieldTimer > 0) dino.shieldTimer = Math.max(0, dino.shieldTimer - dt);
   if (dino.doubleScoreTimer > 0) dino.doubleScoreTimer = Math.max(0, dino.doubleScoreTimer - dt);
   if (dino.doubleCoinsTimer > 0) dino.doubleCoinsTimer = Math.max(0, dino.doubleCoinsTimer - dt);
   if (dino.hurtTimer > 0) dino.hurtTimer = Math.max(0, dino.hurtTimer - dt);

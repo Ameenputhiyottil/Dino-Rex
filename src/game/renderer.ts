@@ -820,6 +820,7 @@ function drawRex(
   }
   ctx.scale(dino.scaleX, dino.scaleY);
 
+  const hasShield = dino.shieldTimer > 0;
   if (!isDead && dino.doubleScoreTimer > 0) {
     ctx.save();
     const cy = isDuck ? -20 : -30;
@@ -828,7 +829,7 @@ function drawRex(
     ctx.lineWidth = 2.4;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
-    ctx.arc(0, cy, (dino.hasShield ? 45 : 39) * pulse, timeSec * 1.8, timeSec * 1.8 + Math.PI * 2);
+    ctx.arc(0, cy, (hasShield ? 45 : 39) * pulse, timeSec * 1.8, timeSec * 1.8 + Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
@@ -838,7 +839,7 @@ function drawRex(
     ctx.save();
     const cy = isDuck ? -20 : -30;
     const pulse = 1 + Math.sin(timeSec * 8 + 1.4) * 0.05;
-    const r = (dino.doubleScoreTimer > 0 ? (dino.hasShield ? 50 : 45) : dino.hasShield ? 45 : 39) * pulse;
+    const r = (dino.doubleScoreTimer > 0 ? (hasShield ? 50 : 45) : hasShield ? 45 : 39) * pulse;
     ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
     ctx.lineWidth = 2.2;
     ctx.setLineDash([4, 6]);
@@ -849,8 +850,11 @@ function drawRex(
     ctx.restore();
   }
 
-  if (dino.hasShield) {
+  if (!isDead && hasShield) {
     ctx.save();
+    const expiring = dino.shieldTimer < 3;
+    const warningAlpha = expiring ? (Math.floor(timeSec * 12) % 2 === 0 ? 0.95 : 0.35) : 1;
+    ctx.globalAlpha = warningAlpha;
     const cy = isDuck ? -20 : -30;
     ctx.fillStyle = 'rgba(20, 184, 166, 0.18)';
     ctx.strokeStyle = '#0d9488';

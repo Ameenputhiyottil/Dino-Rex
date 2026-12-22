@@ -32,6 +32,7 @@ import {
   GROUND_Y,
   INITIAL_SPEED,
   JUMP_BUFFER_TIME,
+  SHIELD_DURATION_SEC,
   STORAGE_BEST_KEY,
   STORAGE_COINS_KEY,
   STORAGE_MUTE_KEY,
@@ -78,7 +79,8 @@ export class GameEngine {
     pace: number,
     levelProgress: number,
     doubleScoreTimer: number,
-    doubleCoinsTimer: number
+    doubleCoinsTimer: number,
+    shieldTimer: number
   ) => void;
   private sound: SoundEngine;
   private particles: ParticleSystem;
@@ -119,6 +121,7 @@ export class GameEngine {
   private lastIsNight = false;
   private lastDoubleScoreActive = false;
   private lastDoubleCoinsActive = false;
+  private lastShieldActive = false;
   private snapshot: RunSnapshot | null = null;
 
   private dino: DinoState;
@@ -145,7 +148,8 @@ export class GameEngine {
       pace: number,
       levelProgress: number,
       doubleScoreTimer: number,
-      doubleCoinsTimer: number
+      doubleCoinsTimer: number,
+      shieldTimer: number
     ) => void
   ) {
     this.canvas = canvas;
@@ -432,6 +436,7 @@ export class GameEngine {
     this.lastIsNight = false;
     this.lastDoubleScoreActive = false;
     this.lastDoubleCoinsActive = false;
+    this.lastShieldActive = false;
 
     this.obstacles = [];
     this.collectibles = [];
@@ -514,6 +519,7 @@ export class GameEngine {
     const liveBest = Math.max(this.bestScore, this.phase === 'playing' ? intScore : this.bestScore);
     const isDouble = this.dino.doubleScoreTimer > 0;
     const isDoubleCoins = this.dino.doubleCoinsTimer > 0;
+    const hasShield = this.dino.shieldTimer > 0;
     const pace = computePaceMultiplier(this.level, this.speed, isDouble);
     const levelProgress = this.phase === 'title' ? 0 : getLevelProgressFromElapsed(this.elapsedRunSec);
     const palette = getBlendedPalette(this.phase === 'title' ? 1 : this.level, levelProgress);
@@ -523,9 +529,10 @@ export class GameEngine {
       this.level === this.lastHudLevel &&
       palette.isNight === this.lastIsNight &&
       isDouble === this.lastDoubleScoreActive &&
-      isDoubleCoins === this.lastDoubleCoinsActive
+      isDoubleCoins === this.lastDoubleCoinsActive &&
+      hasShield === this.lastShieldActive
     ) {
-      if (intScore === this.lastHudScore && !isDouble && !isDoubleCoins) return;
+      if (intScore === this.lastHudScore && !isDouble && !isDoubleCoins && !hasShield) return;
       this.lastHudScore = intScore;
       this.onScoreTick?.(
         intScore,
@@ -533,7 +540,8 @@ export class GameEngine {
         pace,
         levelProgress,
         this.dino.doubleScoreTimer,
-        this.dino.doubleCoinsTimer
+        this.dino.doubleCoinsTimer,
+        this.dino.shieldTimer
       );
       return;
     }
@@ -543,13 +551,15 @@ export class GameEngine {
     this.lastIsNight = palette.isNight;
     this.lastDoubleScoreActive = isDouble;
     this.lastDoubleCoinsActive = isDoubleCoins;
+    this.lastShieldActive = hasShield;
     this.onScoreTick?.(
       intScore,
       liveBest,
       pace,
       levelProgress,
       this.dino.doubleScoreTimer,
-      this.dino.doubleCoinsTimer
+      this.dino.doubleCoinsTimer,
+      this.dino.shieldTimer
     );
     this.onHudChange({
       phase: this.phase,
@@ -559,7 +569,7 @@ export class GameEngine {
       paceMultiplier: pace,
       coins: this.coins,
       totalCoins: this.totalCoins,
-      hasShield: this.dino.hasShield,
+      hasShield,
       doubleScoreActive: isDouble,
       doubleCoinsActive: isDoubleCoins,
       isNight: palette.isNight,
@@ -592,7 +602,7 @@ export class GameEngine {
         pickupKind = 'double_score';
       } else if (rollPickup < scoreMultChance + coinMultChance) {
         pickupKind = 'double_coins';
-      } else if (!this.dino.hasShield && this.level >= 2 && Math.random() < 0.12) {
+      } else if (this.dino.shieldTimer <= 0 && this.level >= 2 && Math.random() < 0.12) {
         pickupKind = 'shield';
       }
       this.collectibles.push(createCollectible(this.nextId++, coinX, coinY, pickupKind));
@@ -675,7 +685,7 @@ export class GameEngine {
     const isDouble = this.dino.doubleScoreTimer > 0;
     this.score += computeScoreIncrement(dx, this.level, this.speed, isDouble);
 
-    // Advance infinite level exactly every 25 seconds of active play
+    // Advance infinite level exactly every 30 seconds of active play
     const nextLevel = getLevelFromElapsed(this.elapsedRunSec);
     if (nextLevel > this.level) {
       this.level = nextLevel;
@@ -741,32 +751,30 @@ export class GameEngine {
       const obs = this.obstacles[i];
       obs.x -= dx;
       if (obs.kind === 'pterodactyl' || obs.kind === 'bird') {
-        obs.x -= dx * 0.12;
+        const extraAirFactor = 0.1 + Math.min(0.18, (this.level - 1) * 0.015);
+        obs.x -= dx * extraAirFactor;
       }
 
       const obsBox = getObstacleHitbox(obs);
 
-      // Classic Game Over on obstacle collision (unless saved by a Shield pickup)
+      // Classic Game Over on obstacle collision (unless protected by active 15s Shield)
       if (this.dino.invulnTimer <= 0 && rectsOverlap(dinoBox, obsBox)) {
-        if (this.dino.hasShield) {
-          this.dino.hasShield = false;
-          this.dino.invulnTimer = 1.3;
-          this.dino.flashTimer = 0.08;
-          this.hitstopTimer = 0.05;
-          this.shakeTrauma = 0.6;
+        if (this.dino.shieldTimer > 0) {
+          this.dino.flashTimer = 0.05;
+          this.hitstopTimer = 0.03;
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.36);
           this.sound.playShieldBreak();
-          this.particles.spawnShieldShatter(this.dino.x + 26, GROUND_Y + this.dino.y - 30);
+          this.particles.spawnShieldShatter(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5);
           this.popups.push({
             x: this.dino.x + 26,
             y: GROUND_Y + this.dino.y - 68,
             vy: -48,
-            text: 'Shield Saved!',
+            text: 'Blocked!',
             color: '#5eead4',
             life: 0,
-            maxLife: 0.9,
+            maxLife: 0.72,
           });
           this.obstacles.splice(i, 1);
-          this.emitHud(true);
           continue;
         } else {
           this.dino.expression = 'dead';
@@ -822,17 +830,17 @@ export class GameEngine {
       if (!c.collected && rectsOverlap(dinoBox, c)) {
         c.collected = true;
         if (c.kind === 'shield') {
-          this.dino.hasShield = true;
+          this.dino.shieldTimer = SHIELD_DURATION_SEC;
           this.sound.playShieldPickup();
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, true);
           this.popups.push({
             x: c.x + c.w / 2,
             y: c.y - 4,
             vy: -46,
-            text: 'Shield!',
+            text: 'Shield 15s!',
             color: '#5eead4',
             life: 0,
-            maxLife: 0.9,
+            maxLife: 1.0,
           });
           this.emitHud(true);
         } else if (c.kind === 'double_score') {

@@ -35,6 +35,7 @@ import {
   GROUND_Y,
   INITIAL_SPEED,
   MAX_SPEED,
+  SHIELD_DURATION_SEC,
 } from './types';
 
 test('2x score multiplier doubles pace, distance score, coins, and close calls while active', () => {
@@ -77,6 +78,16 @@ test('2x coin multiplier doubles coins collected and counts down cleanly', () =>
   assert.equal(dino.doubleCoinsTimer, 0);
 });
 
+test('shield protection lasts 15 seconds and counts down cleanly', () => {
+  assert.equal(SHIELD_DURATION_SEC, 15);
+  const dino = createInitialDino(140);
+  dino.shieldTimer = SHIELD_DURATION_SEC;
+  stepDinoPhysics(dino, 4, INITIAL_SPEED, false, false, false);
+  assert.ok(Math.abs(dino.shieldTimer - 11) < 0.001);
+  stepDinoPhysics(dino, 15, INITIAL_SPEED, false, false, false);
+  assert.equal(dino.shieldTimer, 0);
+});
+
 test('dino jumps on buffered input and lands cleanly on ground', () => {
   const dino = createInitialDino(140);
   dino.jumpBufferTimer = 0.08;
@@ -108,16 +119,16 @@ test('coyote time permits jump slightly after leaving ground', () => {
   assert.equal(res.jumped, true);
 });
 
-test('levels advance exactly every 25 seconds without a cap', () => {
-  assert.equal(LEVEL_DURATION_SEC, 25);
+test('levels advance exactly every 30 seconds without a cap', () => {
+  assert.equal(LEVEL_DURATION_SEC, 30);
   assert.equal(getLevelFromElapsed(0), 1);
-  assert.equal(getLevelFromElapsed(24.9), 1);
-  assert.equal(getLevelFromElapsed(25), 2);
-  assert.equal(getLevelFromElapsed(50), 3);
-  assert.equal(getLevelFromElapsed(75), 4);
-  assert.equal(getLevelFromElapsed(100), 5);
-  assert.equal(getLevelProgressFromElapsed(12.5), 0.5);
-  assert.equal(getLevelProgressFromElapsed(37.5), 0.5);
+  assert.equal(getLevelFromElapsed(29.9), 1);
+  assert.equal(getLevelFromElapsed(30), 2);
+  assert.equal(getLevelFromElapsed(60), 3);
+  assert.equal(getLevelFromElapsed(90), 4);
+  assert.equal(getLevelFromElapsed(120), 5);
+  assert.equal(getLevelProgressFromElapsed(15), 0.5);
+  assert.equal(getLevelProgressFromElapsed(45), 0.5);
 
   // Score-based helpers remain monotonic and uncapped
   assert.equal(getLevelFromScore(getScoreForLevel(12)), 12);
@@ -198,15 +209,22 @@ test('jump cue distance scales cleanly with running speed', () => {
 test('normal obstacle pool progresses across levels', () => {
   const lvl1 = new Set<string>();
   const lvl5 = new Set<string>();
+  const lvl9 = new Set<string>();
   for (let i = 0; i < 100; i++) {
     lvl1.add(pickObstacleKind(1, i / 100));
     lvl5.add(pickObstacleKind(5, i / 100));
+    lvl9.add(pickObstacleKind(9, i / 100));
   }
   assert.equal(lvl1.has('cactus_small'), true);
   assert.equal(lvl1.has('pterodactyl'), false);
   assert.equal(lvl5.has('hurdle'), true);
   assert.equal(lvl5.has('pterodactyl'), true);
   assert.equal(lvl5.has('bird'), true);
+  assert.equal(lvl9.has('cactus_small'), false);
+  assert.equal(lvl9.has('boulder'), false);
+  assert.equal(lvl9.has('cactus_cluster'), true);
+  assert.equal(lvl9.has('pterodactyl'), true);
+  assert.equal(lvl9.has('bird'), true);
 });
 
 test('collectibles and daylight palette cycling work cleanly', () => {

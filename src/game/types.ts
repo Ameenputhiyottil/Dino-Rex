@@ -35,7 +35,7 @@ export interface DinoState {
   scaleY: number;
   blinkTimer: number;
   isBlinking: boolean;
-  hasShield: boolean;
+  shieldTimer: number;
   doubleScoreTimer: number;
   doubleCoinsTimer: number;
   invulnTimer: number;
@@ -153,7 +153,7 @@ export const COYOTE_TIME = 0.1;
 export const JUMP_BUFFER_TIME = 0.12;
 
 export const INITIAL_SPEED = 325;
-export const MAX_SPEED = 940;
+export const MAX_SPEED = 1040;
 
 export const DINO_WIDTH = 52;
 export const DINO_HEIGHT = 58;
@@ -162,6 +162,7 @@ export const DINO_DUCK_HEIGHT = 35;
 
 export const COIN_POINTS = 25;
 export const CLOSE_CALL_POINTS = 30;
+export const SHIELD_DURATION_SEC = 15;
 export const DOUBLE_SCORE_DURATION_SEC = 15;
 export const DOUBLE_COINS_DURATION_SEC = 15;
 export const DISTANCE_SCORE_RATE = 0.035;

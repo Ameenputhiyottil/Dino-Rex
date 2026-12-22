@@ -13,6 +13,7 @@ import { GameEngine } from './game/engine';
 import {
   DOUBLE_COINS_DURATION_SEC,
   DOUBLE_SCORE_DURATION_SEC,
+  SHIELD_DURATION_SEC,
   type HudState,
 } from './game/types';
 
@@ -41,6 +42,7 @@ export default function App() {
   const levelBarRef = useRef<HTMLDivElement | null>(null);
   const doubleBarRef = useRef<HTMLDivElement | null>(null);
   const doubleCoinsBarRef = useRef<HTMLDivElement | null>(null);
+  const shieldBarRef = useRef<HTMLDivElement | null>(null);
   const [hud, setHud] = useState<HudState>(INITIAL_HUD);
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function App() {
         setHud(nextState);
       },
       autoStart,
-      (score, best, pace, levelProgress, doubleScoreTimer, doubleCoinsTimer) => {
+      (score, best, pace, levelProgress, doubleScoreTimer, doubleCoinsTimer, shieldTimer) => {
         if (scoreRef.current) {
           scoreRef.current.textContent = score.toString().padStart(5, '0');
         }
@@ -76,6 +78,10 @@ export default function App() {
         if (doubleCoinsBarRef.current) {
           const pct = Math.max(0, Math.min(100, (doubleCoinsTimer / DOUBLE_COINS_DURATION_SEC) * 100));
           doubleCoinsBarRef.current.style.width = `${pct.toFixed(1)}%`;
+        }
+        if (shieldBarRef.current) {
+          const pct = Math.max(0, Math.min(100, (shieldTimer / SHIELD_DURATION_SEC) * 100));
+          shieldBarRef.current.style.width = `${pct.toFixed(1)}%`;
         }
       }
     );
@@ -265,8 +271,19 @@ export default function App() {
                 </div>
 
                 {hud.hasShield && (
-                  <div className="flex items-center pt-3.5" aria-label="Shield active" data-testid="hud-shield">
-                    <ShieldIcon className="w-6 h-6" />
+                  <div
+                    className="flex flex-col items-center pt-1.5 gap-1"
+                    aria-label="Shield active"
+                    data-testid="hud-shield"
+                  >
+                    <ShieldIcon className="w-5 h-5" />
+                    <div className="w-10 h-1 rounded-full bg-[#0f172a]/20 overflow-hidden">
+                      <div
+                        ref={shieldBarRef}
+                        className="h-full bg-[#14b8a6] rounded-full"
+                        style={{ width: '100%' }}
+                      />
+                    </div>
                   </div>
                 )}
 
