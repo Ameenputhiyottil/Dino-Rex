@@ -1,4 +1,3 @@
-import { getJumpCueDistance } from './physics';
 import {
   GROUND_Y,
   WORLD_HEIGHT,
@@ -98,10 +97,9 @@ export function renderScene(
   // 7. Crisp sunlit ground track extending cleanly to bottom of viewport
   drawGroundTrack(ctx, worldW, scrollDist, palette, s.bottomPad);
 
-  // 8. Smart Jump-Timing & Duck-Height Cues on the track right ahead of each obstacle!
-  const cueDist = getJumpCueDistance(s.speed);
+  // 8. Natural contact shadows beneath obstacles
   for (let i = 0; i < s.obstacles.length; i++) {
-    drawObstacleJumpGuide(ctx, s.obstacles[i], cueDist, s.speed, palette, timeSec);
+    drawObstacleShadow(ctx, s.obstacles[i]);
   }
 
   // 9. Collectibles (Golden Coins & Frost/Teal Shields)
@@ -317,82 +315,14 @@ function drawGroundTrack(
   ctx.globalAlpha = 1;
 }
 
-/**
- * Diegetic ground & altitude jump cues so the player effortlessly reads
- * WHERE to jump for ground obstacles and WHEN to duck under airborne hazards.
- */
-function drawObstacleJumpGuide(
-  ctx: CanvasRenderingContext2D,
-  obs: Obstacle,
-  cueDist: number,
-  speed: number,
-  palette: SkyPalette,
-  timeSec: number
-): void {
+function drawObstacleShadow(ctx: CanvasRenderingContext2D, obs: Obstacle): void {
   const isAir = obs.kind === 'pterodactyl' || obs.kind === 'bird';
   const cx = obs.x + obs.w * 0.5;
-
   ctx.save();
-  if (isAir) {
-    const clearance = GROUND_Y - (obs.y + obs.h);
-    const shouldDuck = clearance >= 24 && clearance <= 55;
-    // Soft alert shadow lane directly below the flyer
-    ctx.fillStyle = shouldDuck
-      ? 'rgba(220, 38, 38, 0.28)'
-      : 'rgba(15, 23, 42, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(cx, GROUND_Y + 4, obs.w * 0.5, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle vertical guide dashes linking flyer to ground shadow
-    ctx.strokeStyle = shouldDuck ? 'rgba(220, 38, 38, 0.32)' : 'rgba(100, 116, 139, 0.22)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 5]);
-    ctx.beginPath();
-    ctx.moveTo(cx, obs.y + obs.h + 2);
-    ctx.lineTo(cx, GROUND_Y - 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Small downward arrow on the ground track when ducking is advised
-    if (shouldDuck && !obs.passed) {
-      const ay = GROUND_Y + 13;
-      ctx.fillStyle = palette.isNight ? '#fca5a5' : '#b91c1c';
-      ctx.globalAlpha = 0.7 + 0.25 * Math.sin(timeSec * 8);
-      ctx.beginPath();
-      ctx.moveTo(cx - 5, ay - 3);
-      ctx.lineTo(cx + 5, ay - 3);
-      ctx.lineTo(cx, ay + 4);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else {
-    // Crisp contact shadow beneath ground obstacle
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
-    ctx.beginPath();
-    ctx.ellipse(cx, GROUND_Y + 3, obs.w * 0.48, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle amber/terracotta takeoff marker strip just before ground obstacle!
-    // Clearly teaches players the exact sweet-spot jump timing without visual clutter.
-    if (!obs.passed) {
-      const padX = obs.x - cueDist * 0.85;
-      const padW = Math.min(34, 24 + (speed - 325) * 0.015);
-      ctx.fillStyle = palette.isNight ? '#fde047' : '#d97706';
-      ctx.globalAlpha = 0.78;
-      ctx.fillRect(padX, GROUND_Y - 1.5, padW, 5);
-
-      // Tiny crisp upward chevron just below the runway line
-      const mx = padX + padW * 0.5;
-      const my = GROUND_Y + 14;
-      ctx.beginPath();
-      ctx.moveTo(mx - 5, my + 3);
-      ctx.lineTo(mx + 5, my + 3);
-      ctx.lineTo(mx, my - 4);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
+  ctx.fillStyle = isAir ? 'rgba(15, 23, 42, 0.2)' : 'rgba(15, 23, 42, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx, GROUND_Y + 3, obs.w * (isAir ? 0.44 : 0.48), 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
