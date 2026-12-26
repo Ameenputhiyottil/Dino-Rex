@@ -251,9 +251,9 @@ export function getObstacleCauseLabel(kind: ObstacleKind): string {
     case 'hurdle':
       return 'Road Hurdle';
     case 'pterodactyl':
-      return 'Horned Owl';
+      return 'Mooncrest Bird';
     case 'bird':
-      return 'Scarlet Macaw';
+      return 'Prism Bird';
   }
 }
 
