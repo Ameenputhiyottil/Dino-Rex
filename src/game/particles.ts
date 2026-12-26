@@ -242,6 +242,49 @@ export class ParticleSystem {
     p.gravity = -12;
   }
 
+  spawnTrailSpark(x: number, y: number, color: string, speed: number): void {
+    const p = this.alloc();
+    p.kind = 'sparkle';
+    p.x = x + (Math.random() - 0.5) * 10;
+    p.y = y + (Math.random() - 0.5) * 28;
+    p.vx = -speed * (0.38 + Math.random() * 0.25);
+    p.vy = (Math.random() - 0.5) * 58;
+    p.size = 2.4 + Math.random() * 2.4;
+    p.alpha = 0.92;
+    p.maxLife = 0.28 + Math.random() * 0.16;
+    p.color = color;
+    p.gravity = -20;
+    p.rot = Math.random() * Math.PI;
+    p.vRot = (Math.random() - 0.5) * 12;
+  }
+
+  spawnCloseCallBurst(x: number, y: number, streak: number): void {
+    const palette =
+      streak >= 5
+        ? ['#fef08a', '#fb923c', '#f43f5e', '#ffffff']
+        : streak >= 3
+          ? ['#fde047', '#f59e0b', '#38bdf8', '#ffffff']
+          : ['#fef08a', '#facc15', '#ffffff'];
+    const count = Math.min(18, 9 + streak * 2);
+    for (let i = 0; i < count; i++) {
+      const p = this.alloc();
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.25;
+      const spd = 85 + Math.random() * 145;
+      p.kind = 'sparkle';
+      p.x = x;
+      p.y = y;
+      p.vx = Math.cos(angle) * spd - 45;
+      p.vy = Math.sin(angle) * spd - 20;
+      p.size = 2.8 + Math.random() * 2.8;
+      p.alpha = 1;
+      p.maxLife = 0.32 + Math.random() * 0.2;
+      p.color = palette[i % palette.length];
+      p.gravity = 120;
+      p.rot = Math.random() * Math.PI;
+      p.vRot = (Math.random() - 0.5) * 14;
+    }
+  }
+
   update(dt: number, scrollSpeed: number, timeSec: number): void {
     // Ambient parallax snowfall
     for (let i = 0; i < MAX_SNOWFLAKES; i++) {

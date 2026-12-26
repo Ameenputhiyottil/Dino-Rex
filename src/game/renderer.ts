@@ -6,6 +6,7 @@ import {
   type DinoState,
   type FloatingPopup,
   type Obstacle,
+  type ShockRing,
   type SignProp,
   type SkyPalette,
 } from './types';
@@ -19,6 +20,7 @@ export interface RenderContextState {
   scrollDist: number;
   speed: number;
   level: number;
+  streak: number;
   palette: SkyPalette;
   dino: DinoState;
   obstacles: Obstacle[];
@@ -26,6 +28,7 @@ export interface RenderContextState {
   clouds: CloudProp[];
   signs: SignProp[];
   popups: FloatingPopup[];
+  rings: ShockRing[];
   particles: ParticleSystem;
   shakeX: number;
   shakeY: number;
@@ -129,10 +132,24 @@ export function renderScene(
   // 12. Hero Character: Clean Classic Rex!
   drawRex(ctx, s.dino, timeSec);
 
-  // 13. Dust puffs & celebratory sparkles
+  // 13. Expanding shockwave rings (close calls, shield blocks, power-ups, level-ups!)
+  for (let i = 0; i < s.rings.length; i++) {
+    const r = s.rings[i];
+    const t = r.life / r.maxLife;
+    ctx.save();
+    ctx.globalAlpha = (1 - t) * 0.85;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = Math.max(1, r.lineWidth * (1 - t * 0.7));
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 14. Dust puffs & celebratory sparkles
   s.particles.renderDynamic(ctx);
 
-  // 14. World-space floating popups (+25, Close!, Level 2!)
+  // 15. World-space floating popups (+25, Close!, Level 2!)
   for (let i = 0; i < s.popups.length; i++) {
     const pop = s.popups[i];
     const t = pop.life / pop.maxLife;
@@ -148,30 +165,57 @@ export function renderScene(
     ctx.restore();
   }
 
-  // 15. Subtle wind speed lines when pushing into fast high levels
-  if (!s.isTitle && s.speed > 450) {
-    const strength = Math.min(1, (s.speed - 450) / 420);
+  // 16. Exciting air-rush speed streaks scaling with level speed & streak fever
+  if (!s.isTitle && s.speed > 365) {
+    const strength = Math.min(1, (s.speed - 365) / 480);
+    const fever = s.streak >= 3 || s.dino.doubleScoreTimer > 0 ? 0.12 : 0;
     ctx.save();
     ctx.strokeStyle = palette.isNight
-      ? `rgba(241, 245, 249, ${0.18 * strength})`
-      : `rgba(71, 85, 105, ${0.16 * strength})`;
-    ctx.lineWidth = 1.6;
-    const count = 4 + Math.floor(strength * 5);
+      ? `rgba(241, 245, 249, ${Math.min(0.4, 0.12 + 0.22 * strength + fever)})`
+      : `rgba(255, 255, 255, ${Math.min(0.55, 0.18 + 0.28 * strength + fever)})`;
+    ctx.lineWidth = 1.4 + strength * 1.1;
+    ctx.lineCap = 'round';
+    const count = 4 + Math.floor(strength * 9);
     for (let i = 0; i < count; i++) {
-      const ly = 56 + ((i * 53 + Math.floor(timeSec * 4) * 19) % (GROUND_Y - 90));
-      const lx = worldW - ((scrollDist * 1.7 + i * 220) % (worldW + 200));
+      const ly = 36 + ((i * 61 + Math.floor(timeSec * 3.5) * 23) % (GROUND_Y - 58));
+      const lx = worldW - ((scrollDist * (1.85 + (i % 3) * 0.25) + i * 190) % (worldW + 220));
       ctx.beginPath();
       ctx.moveTo(lx, ly);
-      ctx.lineTo(lx + 38 + strength * 58, ly);
+      ctx.lineTo(lx + 42 + strength * 84, ly);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // 16. Soft golden Level-Up flash
+  // 17. Subtle adrenaline edge glow when hitting a hot streak or high-speed multiplier rush
+  if (!s.isTitle && (s.streak >= 3 || s.dino.doubleScoreTimer > 0 || s.speed > 560)) {
+    const pulse = 0.72 + 0.28 * Math.sin(timeSec * 6.5);
+    const glowColor =
+      s.dino.doubleScoreTimer > 0
+        ? `rgba(124, 58, 237, ${(0.16 * pulse).toFixed(3)})`
+        : s.streak >= 3
+          ? `rgba(245, 158, 11, ${(0.15 * pulse).toFixed(3)})`
+          : `rgba(251, 191, 36, ${(0.08 * pulse).toFixed(3)})`;
+    ctx.save();
+    const edgeW = 72;
+    const leftGrad = ctx.createLinearGradient(0, 0, edgeW, 0);
+    leftGrad.addColorStop(0, glowColor);
+    leftGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(0, -s.topPad - 24, edgeW, WORLD_HEIGHT + s.topPad + s.bottomPad + 48);
+
+    const rightGrad = ctx.createLinearGradient(worldW, 0, worldW - edgeW, 0);
+    rightGrad.addColorStop(0, glowColor);
+    rightGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(worldW - edgeW, -s.topPad - 24, edgeW, WORLD_HEIGHT + s.topPad + s.bottomPad + 48);
+    ctx.restore();
+  }
+
+  // 18. Soft golden Level-Up flash
   if (s.levelFlash > 0.01) {
     ctx.save();
-    ctx.globalAlpha = s.levelFlash * 0.16;
+    ctx.globalAlpha = s.levelFlash * 0.2;
     ctx.fillStyle = '#fde047';
     ctx.fillRect(-16, -s.topPad - 24, worldW + 32, WORLD_HEIGHT + s.topPad + s.bottomPad + 48);
     ctx.restore();
@@ -483,10 +527,10 @@ function drawObstacle(
       drawHurdle(ctx, obs);
       break;
     case 'pterodactyl':
-      drawFalcon(ctx, obs, timeSec);
+      drawHornedOwl(ctx, obs, timeSec);
       break;
     case 'bird':
-      drawBird(ctx, obs, timeSec);
+      drawScarletMacaw(ctx, obs, timeSec);
       break;
   }
 }
@@ -628,98 +672,91 @@ function drawHurdle(ctx: CanvasRenderingContext2D, obs: Obstacle): void {
   ctx.restore();
 }
 
-function drawFalcon(
+function drawWingWake(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  len: number,
+  alpha: number
+): void {
+  ctx.save();
+  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + len, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHornedOwl(
   ctx: CanvasRenderingContext2D,
   obs: Obstacle,
   timeSec: number
 ): void {
-  const phase = timeSec * 11 + obs.phaseOffset;
+  const phase = timeSec * 9.5 + obs.phaseOffset;
   const flap = Math.sin(phase);
-  const farFlap = Math.sin(phase - 0.45);
+  const farFlap = Math.sin(phase - 0.35);
   const cx = obs.x + obs.w * 0.5;
-  const cy = obs.y + obs.h * 0.5 + flap * 2.6;
+  const cy = obs.y + obs.h * 0.5 + flap * 2.5;
 
-  // Sculpted sweeping falcon wing that stays broad, arched & majestic at every phase
-  const drawWing = (f: number, isFar: boolean) => {
-    // Remap sine [-1, 1] asymmetrically so glide (f=0) stays gracefully arched above the back
-    const rootX = isFar ? -8 : -5;
+  // Broad, rounded feathered owl wings (completely different silhouette from a falcon!)
+  const drawOwlWing = (f: number, isFar: boolean) => {
+    const lift = f * 13 + 5; // stays arched smoothly above back at glide
+    const rootX = isFar ? -7 : -3;
     const rootY = isFar ? -5 : -2;
-    const lift = f * 15 + 7; // range: -8 (full downstroke) .. +7 (glide) .. +22 (full upstroke)
-    const wristX = isFar ? -2 : 1;
-    const wristY = (isFar ? -6 : -3) - lift * (isFar ? 0.72 : 0.65);
-    const tipX = isFar ? 18 : 27;
-    const tipY = (isFar ? -7 : -3) - lift * (isFar ? 1.05 : 1.08);
-    // Keep a generous wing chord across the whole stroke (broadest at mid-glide & upstroke)
-    const chordDir = lift >= -1 ? 1 : -1;
-    const p1x = tipX - 5;
-    const p1y = tipY + chordDir * (lift >= -1 ? 7.5 : 6.5);
-    const p2x = tipX - 10;
-    const p2y = tipY + chordDir * (lift >= -1 ? 11.5 : 8.5);
-    const midX = (wristX + tipX) * 0.5;
-    const midY = (wristY + tipY) * 0.5 + (lift >= -1 ? 9.5 : 5);
-    const innerTrailX = isFar ? 9 : 13;
-    const innerTrailY = lift >= -1 ? 2.2 : 4.5;
+    const topX = isFar ? 4 : 9;
+    const topY = (isFar ? -9 : -6) - lift * (isFar ? 0.78 : 0.92);
+    const tipX = isFar ? 24 : 31;
+    const tipY = (isFar ? -4 : 0) - lift * (isFar ? 0.65 : 0.78);
+    const botY = lift >= 0 ? 5.5 : 8.5;
 
     const wingPath = () => {
       ctx.beginPath();
       ctx.moveTo(rootX, rootY);
-      // Curved leading edge (falcon wrist/alula)
-      ctx.quadraticCurveTo(rootX + 2, wristY - 2, wristX + 6, wristY);
-      // Swept-back pointed peregrine wingtip
-      ctx.quadraticCurveTo(wristX + 16, (wristY + tipY) * 0.45 - 2, tipX, tipY);
-      // Scalloped primary feather notches along trailing edge
-      ctx.quadraticCurveTo(tipX - 2.5, tipY + chordDir * 4.5, p1x, p1y);
-      ctx.quadraticCurveTo(tipX - 7, tipY + chordDir * 6.5, p2x, p2y);
-      ctx.quadraticCurveTo(midX, midY, innerTrailX, innerTrailY);
-      ctx.quadraticCurveTo(3, Math.max(4, innerTrailY + 1), -3, 3.5);
+      // Soft rounded leading edge of an owl wing
+      ctx.quadraticCurveTo(rootX + 3, topY - 4, topX + 8, topY);
+      ctx.quadraticCurveTo(tipX + 2, topY + 3, tipX, tipY);
+      // Rounded scalloped owl primary feathers
+      ctx.quadraticCurveTo(tipX - 3, tipY + 7.5, tipX - 8, tipY + 8);
+      ctx.quadraticCurveTo(tipX - 10, tipY + 12.5, tipX - 15.5, (tipY + botY) * 0.55 + 3.5);
+      ctx.quadraticCurveTo(10, botY + 3.5, -1, 5.2);
       ctx.closePath();
     };
 
-    // Subtle crisp white halo so feathers pop against dark dusk/night skies without filling notches
     wingPath();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-    ctx.lineWidth = isFar ? 2.8 : 3.3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
+    ctx.lineWidth = isFar ? 2.8 : 3.2;
     ctx.stroke();
 
-    // Main wing plumage
     wingPath();
-    ctx.fillStyle = isFar ? '#334155' : '#1e293b';
-    ctx.strokeStyle = '#0f172a';
+    ctx.fillStyle = isFar ? '#78350f' : '#92400e';
+    ctx.strokeStyle = '#3b1906';
     ctx.lineWidth = isFar ? 1.6 : 1.9;
     ctx.fill();
     ctx.stroke();
 
-    // Layered covert feathers & sunlit sheen on near wing
     if (!isFar) {
-      ctx.fillStyle = '#475569';
+      // Warm golden-ochre barred covert feathers
+      ctx.fillStyle = '#d97706';
       ctx.beginPath();
-      ctx.moveTo(rootX + 1, rootY + 1);
-      ctx.quadraticCurveTo(rootX + 4, wristY * 0.72 - 1, wristX + 6, wristY * 0.8 + 1);
-      ctx.quadraticCurveTo(midX + 1, (wristY + tipY) * 0.42 + 2.5, tipX - 9, tipY * 0.56 + 2.5);
-      ctx.quadraticCurveTo(midX - 3, midY * 0.55 + 1.5, -2, 2.6);
+      ctx.moveTo(rootX + 2, rootY);
+      ctx.quadraticCurveTo(rootX + 6, topY * 0.72, topX + 7, topY * 0.76 + 1.5);
+      ctx.quadraticCurveTo(tipX - 8, tipY * 0.62 + 2.5, tipX - 13, (tipY + botY) * 0.45 + 1.5);
+      ctx.quadraticCurveTo(6, 3.2, 0, 3.2);
       ctx.closePath();
       ctx.fill();
 
-      // Sunlit slate leading-edge highlight
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 1.45;
-      ctx.beginPath();
-      ctx.moveTo(rootX + 2, rootY - 0.5);
-      ctx.quadraticCurveTo(rootX + 4.5, wristY * 0.8 - 0.5, wristX + 8, wristY + 1.2);
-      ctx.stroke();
-
-      // Crisp feather shaft lines fanning into primaries
-      ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
-      ctx.lineWidth = 1;
+      // Cream-tipped owl feather speckles along the wing arc
+      ctx.strokeStyle = 'rgba(254, 243, 199, 0.78)';
+      ctx.lineWidth = 1.6;
       for (let i = 0; i < 3; i++) {
-        const t = 0.25 + i * 0.24;
-        const sx = wristX + 6 + (midX - wristX) * t * 0.65;
-        const sy = wristY * (0.72 - i * 0.12) + 1.6;
-        const ex = tipX - 11 + i * 3.8;
-        const ey = tipY * (0.55 + i * 0.18) + (f >= 0 ? 5.5 : 4.5);
+        const bx = topX - 1 + i * 5.8;
+        const by = topY * (0.68 - i * 0.08) + 4.8 + i * 1.4;
         ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(ex, ey);
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + 3.6, by + 2.4);
         ctx.stroke();
       }
     }
@@ -727,234 +764,344 @@ function drawFalcon(
 
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.scale(1.1, 1.1);
-  ctx.rotate(-flap * 0.05);
+  ctx.scale(1.06, 1.06);
+  ctx.rotate(-flap * 0.035);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // 1. Far wing (behind body for unmistakable 3D flight depth)
-  drawWing(farFlap, true);
+  // Subtle trailing air wakes for lively speed sensation
+  drawWingWake(ctx, 29, -4 - flap * 4, 18, 0.42);
+  drawWingWake(ctx, 32, 4 + flap * 2, 13, 0.28);
 
-  // 2. Banded fanned tail feathers (trailing right)
-  const tailLift = -flap * 2;
+  // 1. Far rounded wing
+  drawOwlWing(farFlap, true);
+
+  // 2. Warm barred fan tail (trailing right)
+  const tailY = -flap * 1.6;
   const tailPath = () => {
     ctx.beginPath();
-    ctx.moveTo(10, -1.5);
-    ctx.lineTo(32, -5.8 + tailLift);
-    ctx.quadraticCurveTo(34.5, -1 + tailLift, 31.8, 1.8 + tailLift);
-    ctx.lineTo(34, 4.6 + tailLift);
-    ctx.quadraticCurveTo(33, 8.2 + tailLift, 26, 7.2 + tailLift);
-    ctx.lineTo(9.5, 5.4);
+    ctx.moveTo(9, 1);
+    ctx.lineTo(29, -2.5 + tailY);
+    ctx.quadraticCurveTo(32, 3.5 + tailY, 27.5, 9 + tailY);
+    ctx.lineTo(9, 7.5);
     ctx.closePath();
   };
   tailPath();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-  ctx.lineWidth = 3.1;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.lineWidth = 2.8;
   ctx.stroke();
 
   tailPath();
-  ctx.fillStyle = '#334155';
-  ctx.strokeStyle = '#0f172a';
+  ctx.fillStyle = '#78350f';
+  ctx.strokeStyle = '#3b1906';
   ctx.lineWidth = 1.8;
   ctx.fill();
   ctx.stroke();
 
-  // Crisp light slate tail cross-bars
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(20.5, -2.6 + tailLift * 0.45);
-  ctx.lineTo(18.8, 6.1 + tailLift * 0.45);
-  ctx.moveTo(27.5, -3.9 + tailLift * 0.8);
-  ctx.lineTo(25.8, 6.8 + tailLift * 0.8);
+  ctx.moveTo(19, -0.5 + tailY * 0.45);
+  ctx.lineTo(17.5, 7.8 + tailY * 0.45);
+  ctx.moveTo(24.5, -1.3 + tailY * 0.78);
+  ctx.lineTo(23, 8.2 + tailY * 0.78);
   ctx.stroke();
 
-  // 3. Tucked golden raptor talons under the belly
-  ctx.strokeStyle = '#0f172a';
+  // 3. Tucked golden owl talons
+  ctx.strokeStyle = '#3b1906';
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(3.5, 8.4);
-  ctx.lineTo(9.5, 11.4);
-  ctx.lineTo(12.2, 10.6);
+  ctx.moveTo(3, 10.5);
+  ctx.lineTo(9, 13);
+  ctx.lineTo(12, 12.2);
   ctx.stroke();
-  ctx.strokeStyle = '#f59e0b';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(3.5, 8.4);
-  ctx.lineTo(9.5, 11.4);
-  ctx.stroke();
-  ctx.strokeStyle = '#0f172a';
+  ctx.strokeStyle = '#fbbf24';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(9.5, 11.4);
-  ctx.quadraticCurveTo(13, 11.2, 12.2, 14);
+  ctx.moveTo(3, 10.5);
+  ctx.lineTo(9, 13);
   ctx.stroke();
 
-  // 4. Aerodynamic falcon body + crisp white readability halo
+  // 4. Plump round Great Horned Owl torso + crisp white halo
   const bodyPath = () => {
     ctx.beginPath();
-    ctx.moveTo(-22, -3);
-    ctx.quadraticCurveTo(-15, -12, -2, -9.6);
-    ctx.quadraticCurveTo(10, -7, 16, -1);
-    ctx.quadraticCurveTo(12, 8, 2, 10);
-    ctx.quadraticCurveTo(-12, 11.2, -20, 4.4);
-    ctx.quadraticCurveTo(-24, 1, -22, -3);
-    ctx.closePath();
+    ctx.ellipse(-3, 2, 17, 12.2, -0.1, 0, Math.PI * 2);
   };
   bodyPath();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
-  ctx.lineWidth = 3.3;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = 3.2;
   ctx.stroke();
 
   bodyPath();
-  ctx.fillStyle = '#273549';
-  ctx.strokeStyle = '#0f172a';
+  ctx.fillStyle = '#b45309';
+  ctx.strokeStyle = '#3b1906';
   ctx.lineWidth = 2;
   ctx.fill();
   ctx.stroke();
 
-  // Warm cream peregrine breast plumage
-  ctx.fillStyle = '#f8fafc';
+  // Warm creamy speckled owl chest
+  ctx.fillStyle = '#fef3c7';
   ctx.beginPath();
-  ctx.moveTo(-19.5, 2);
-  ctx.quadraticCurveTo(-11.5, 10.6, 3, 9);
-  ctx.quadraticCurveTo(10.5, 7, 11.5, 2.5);
-  ctx.quadraticCurveTo(1, 5.2, -11, 2.8);
-  ctx.quadraticCurveTo(-16, 1.5, -19.5, 2);
-  ctx.closePath();
+  ctx.ellipse(-7, 5.2, 10.8, 7.8, -0.12, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle dark chevron breast bars (authentic falcon chest pattern)
-  ctx.strokeStyle = 'rgba(51, 65, 85, 0.72)';
-  ctx.lineWidth = 1.2;
+  // Charming U-shaped owl breast barring
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = 1.3;
   for (let i = 0; i < 3; i++) {
-    const bx = -10 + i * 5;
-    const by = 5.4 + i * 0.4;
+    const bx = -10.5 + i * 4.5;
+    const by = 6.2 + (i % 2) * 2.2;
     ctx.beginPath();
-    ctx.moveTo(bx - 1.5, by);
-    ctx.lineTo(bx + 1.3, by + 1.4);
-    ctx.lineTo(bx + 2.7, by - 0.3);
+    ctx.moveTo(bx - 1.8, by);
+    ctx.quadraticCurveTo(bx, by + 2, bx + 1.8, by);
     ctx.stroke();
   }
 
-  // Sunlit slate dorsal back sheen
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-12, -8.5);
-  ctx.quadraticCurveTo(0, -8.2, 10.5, -3.5);
-  ctx.stroke();
-
-  // 5. Crisp white cheek patch + iconic black peregrine malar stripe
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.ellipse(-16.2, 1.2, 4.4, 3.2, -0.18, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.moveTo(-18.5, -0.8);
-  ctx.quadraticCurveTo(-16.8, 3.8, -14.8, 5.4);
-  ctx.quadraticCurveTo(-13.8, 3.2, -15.6, -0.6);
-  ctx.closePath();
-  ctx.fill();
-
-  // 6. Hooked golden-amber raptor beak with sharp dark tip
-  const beakPath = () => {
+  // 5. Expressive rounded owl head with signature upright ear tufts ("horns")
+  const headPath = () => {
     ctx.beginPath();
-    ctx.moveTo(-21, -3.6);
-    ctx.quadraticCurveTo(-29.2, -4, -31.8, 1.8);
-    ctx.quadraticCurveTo(-29.2, 0.5, -27, 1.1);
-    ctx.lineTo(-21.2, 2.2);
+    // Right ear tuft
+    ctx.moveTo(-12.5, -9);
+    ctx.lineTo(-9.5, -18.5);
+    ctx.quadraticCurveTo(-7, -14, -7.2, -9.5);
+    // Back/top of head
+    ctx.arc(-15, -2.5, 11.2, -0.78, Math.PI * 1.16);
+    // Left ear tuft (forward-facing horn)
+    ctx.lineTo(-21.5, -18.5);
+    ctx.quadraticCurveTo(-17.8, -13.5, -16, -11.5);
     ctx.closePath();
   };
-  beakPath();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-  ctx.lineWidth = 2.6;
+  headPath();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = 3;
   ctx.stroke();
 
-  beakPath();
-  ctx.fillStyle = '#f59e0b';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.7;
+  headPath();
+  ctx.fillStyle = '#b45309';
+  ctx.strokeStyle = '#3b1906';
+  ctx.lineWidth = 1.9;
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#1e293b';
+  // Wide warm golden facial disc
+  ctx.fillStyle = '#fef9c3';
   ctx.beginPath();
-  ctx.moveTo(-27.5, -2.5);
-  ctx.quadraticCurveTo(-30.5, -1.7, -31.8, 1.8);
-  ctx.quadraticCurveTo(-29.2, 0.4, -27.4, 0.5);
+  ctx.ellipse(-18.2, -2.4, 8.2, 6.8, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Two huge expressive luminous golden owl eyes!
+  const drawOwlEye = (ex: number, ey: number, r: number) => {
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b1906';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(ex - 0.6, ey, r * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - 1.3, ey - 1.1, r * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  drawOwlEye(-22.2, -3.2, 3.6);
+  drawOwlEye(-14.6, -2.6, 3.9);
+
+  // Expressive V-shaped owl brow feathers connecting into the horns
+  ctx.strokeStyle = '#3b1906';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-25.5, -7.2);
+  ctx.lineTo(-18.8, -5);
+  ctx.lineTo(-10.5, -7);
+  ctx.stroke();
+
+  // Cute curved golden-amber owl beak tucked between the eyes
+  ctx.fillStyle = '#f59e0b';
+  ctx.strokeStyle = '#3b1906';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-20.2, -1.2);
+  ctx.quadraticCurveTo(-23.2, 0.8, -20.6, 3.4);
+  ctx.quadraticCurveTo(-18.2, 1.2, -17.8, -1);
   ctx.closePath();
   ctx.fill();
-
-  // 7. Fierce golden falcon eye + dark feathered brow ridge
-  ctx.fillStyle = '#fbbf24';
-  ctx.beginPath();
-  ctx.arc(-17.4, -2.4, 2.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.05;
   ctx.stroke();
 
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.arc(-18.1, -2.3, 1.45, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(-18.6, -2.9, 0.6, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(-20.6, -4.7);
-  ctx.lineTo(-14.6, -3.5);
-  ctx.stroke();
-
-  // 8. Foreground articulated sweeping near wing
-  drawWing(flap, false);
+  // 6. Foreground broad feathered owl wing
+  drawOwlWing(flap, false);
 
   ctx.restore();
 }
 
-function drawBird(
+function drawScarletMacaw(
   ctx: CanvasRenderingContext2D,
   obs: Obstacle,
   timeSec: number
 ): void {
-  const flap = Math.sin(timeSec * 14 + obs.phaseOffset);
+  const phase = timeSec * 13.5 + obs.phaseOffset;
+  const flap = Math.sin(phase);
+  const tailWave = Math.sin(timeSec * 10 + obs.phaseOffset) * 3.5;
   const cx = obs.x + obs.w * 0.5;
-  const cy = obs.y + obs.h * 0.5 + flap * 3;
+  const cy = obs.y + obs.h * 0.5 + flap * 2.8;
 
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.scale(1.17, 1.17);
+  ctx.scale(1.08, 1.08);
+  ctx.rotate(-flap * 0.06);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Crisp trailing wind line behind fast macaw streamers
+  drawWingWake(ctx, 32, 3 + tailWave * 0.4, 17, 0.42);
+
+  // 1. Long flowing twin scarlet & royal-blue tail streamers
+  const drawStreamer = (yOff: number, color: string, len: number) => {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(8, 2 + yOff);
+    ctx.quadraticCurveTo(22, 2 + yOff + tailWave * 0.55, len, 4.5 + yOff + tailWave);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 4.6;
+    ctx.stroke();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.8;
+    ctx.stroke();
+  };
+  drawStreamer(-2.5, '#2563eb', 34);
+  drawStreamer(2, '#dc2626', 38);
+
+  // 2. Vivid crimson parrot body + crisp white halo
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-18, -3.5);
+    ctx.quadraticCurveTo(-11, -11.5, 1, -8);
+    ctx.quadraticCurveTo(13, -4.5, 15, 2);
+    ctx.quadraticCurveTo(9, 9.5, -2, 9.5);
+    ctx.quadraticCurveTo(-13, 9, -18.5, 3);
+    ctx.closePath();
+  };
+  bodyPath();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+
+  bodyPath();
+  ctx.fillStyle = '#dc2626';
+  ctx.strokeStyle = '#450a0a';
+  ctx.lineWidth = 1.9;
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm sunlit coral breast highlight
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.ellipse(-6, 3.2, 8.5, 5.2, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. White tropical macaw facial mask + lively dark-gold eye
+  ctx.fillStyle = '#fefce8';
+  ctx.beginPath();
+  ctx.ellipse(-12.8, -1.6, 5.4, 3.9, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(-13.6, -2, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(-14.2, -2, 1.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-14.7, -2.5, 0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 4. Iconic curved ivory-and-charcoal hooked macaw beak
+  const upperBeak = () => {
+    ctx.beginPath();
+    ctx.moveTo(-17, -4.5);
+    ctx.quadraticCurveTo(-26.5, -5.2, -27, 2.8);
+    ctx.quadraticCurveTo(-23.2, 0.8, -18, 1.8);
+    ctx.closePath();
+  };
+  upperBeak();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  upperBeak();
+  ctx.fillStyle = '#fef3c7';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.7;
+  ctx.fill();
+  ctx.stroke();
+
+  // Dark lower mandible
   ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(-4, 0);
-  ctx.quadraticCurveTo(8, -20 * flap - 6, 22, -12 * flap);
-  ctx.quadraticCurveTo(10, 4, 2, 4);
+  ctx.moveTo(-22.5, 1.2);
+  ctx.quadraticCurveTo(-20.2, 5.6, -16.8, 3.8);
+  ctx.lineTo(-17.8, 1.2);
   ctx.closePath();
   ctx.fill();
+
+  // 5. Tri-color scarlet, golden-yellow & electric-blue sweeping wing!
+  const lift = flap * 14 + 5;
+  const wy = -6 - lift * 0.85;
+  const tipX = 24;
+  const tipY = -3 - lift;
+
+  const macawWing = () => {
+    ctx.beginPath();
+    ctx.moveTo(-5, -1);
+    ctx.quadraticCurveTo(0, wy - 2, 10, wy);
+    ctx.quadraticCurveTo(21, wy - 1, tipX, tipY);
+    ctx.quadraticCurveTo(tipX - 4, tipY + 9, 13, 3);
+    ctx.quadraticCurveTo(4, 5, -3, 3.5);
+    ctx.closePath();
+  };
+  macawWing();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = 3.2;
   ctx.stroke();
 
+  macawWing();
+  ctx.save();
+  ctx.clip();
+  // Base royal-blue flight feathers
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(-10, -40, 44, 65);
+  // Vibrant golden-yellow middle covert band
+  ctx.fillStyle = '#facc15';
   ctx.beginPath();
-  ctx.ellipse(0, 2, 13, 8, -0.08, 0, Math.PI * 2);
+  ctx.ellipse(5, wy * 0.45 + 1.5, 14, 10, -0.22, 0, Math.PI * 2);
   ctx.fill();
+  // Scarlet crimson shoulder
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.ellipse(-1, wy * 0.25 + 1, 9, 8, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  macawWing();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.85;
   ctx.stroke();
 
-  ctx.fillStyle = '#fbbf24';
-  ctx.beginPath();
-  ctx.moveTo(-12, -1);
-  ctx.lineTo(-22, 2.5);
-  ctx.lineTo(-12, 5);
-  ctx.closePath();
-  ctx.fill();
   ctx.restore();
 }
 

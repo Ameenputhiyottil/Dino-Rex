@@ -97,42 +97,59 @@ export class SoundEngine {
     osc.stop(now + 0.1);
   }
 
-  playCoin(): void {
+  playCoin(chainStep = 0): void {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    [880, 1174.66].forEach((freq, i) => {
+    const boost = Math.pow(1.12246, Math.min(chainStep, 6)); // musical whole-step climb
+    [880 * boost, 1174.66 * boost].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      const t = now + i * 0.045;
-      osc.frequency.setValueAtTime(this.varyPitch(freq, 0.03), t);
+      const t = now + i * 0.042;
+      osc.frequency.setValueAtTime(this.varyPitch(freq, 0.025), t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.1, t + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      gain.gain.linearRampToValueAtTime(0.105, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.19);
+      osc.stop(t + 0.2);
     });
   }
 
-  playCloseCall(): void {
+  playCloseCall(streak = 1): void {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const mult = Math.pow(1.06, Math.min(streak - 1, 9));
+    // Exciting rushing whoosh + ascending harmonic chime
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(660, now);
-    osc.frequency.exponentialRampToValueAtTime(990, now + 0.09);
+    osc.frequency.setValueAtTime(620 * mult, now);
+    osc.frequency.exponentialRampToValueAtTime(1040 * mult, now + 0.11);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.075, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.14);
+    osc.stop(now + 0.17);
+
+    if (streak >= 2) {
+      const chime = ctx.createOscillator();
+      const cGain = ctx.createGain();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(1240 * mult, now + 0.045);
+      cGain.gain.setValueAtTime(0.001, now + 0.045);
+      cGain.gain.linearRampToValueAtTime(0.075, now + 0.06);
+      cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      chime.connect(cGain);
+      cGain.connect(ctx.destination);
+      chime.start(now + 0.045);
+      chime.stop(now + 0.23);
+    }
   }
 
   playShieldPickup(): void {
@@ -159,19 +176,19 @@ export class SoundEngine {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    [920, 620, 420].forEach((f, i) => {
+    [980, 680, 440].forEach((f, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      const t = now + i * 0.025;
+      const t = now + i * 0.022;
       osc.frequency.setValueAtTime(f, t);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.15);
-      gain.gain.setValueAtTime(0.1, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.42, t + 0.16);
+      gain.gain.setValueAtTime(0.115, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.18);
+      osc.stop(t + 0.19);
     });
   }
 
@@ -219,19 +236,19 @@ export class SoundEngine {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      const t = now + i * 0.065;
+      osc.type = i === 4 ? 'triangle' : 'sine';
+      const t = now + i * 0.055;
       osc.frequency.setValueAtTime(freq, t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.095, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      gain.gain.linearRampToValueAtTime(0.105, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.29);
+      osc.stop(t + 0.35);
     });
   }
 
@@ -243,12 +260,12 @@ export class SoundEngine {
     const gain = ctx.createGain();
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(195, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.28);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.3);
+    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.32);
+    osc.stop(now + 0.34);
   }
 }

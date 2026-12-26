@@ -94,6 +94,17 @@ export interface SignProp {
   label: string;
 }
 
+export interface ShockRing {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  lineWidth: number;
+}
+
 export interface RunSnapshot {
   score: number;
   bestScore: number;
@@ -101,6 +112,7 @@ export interface RunSnapshot {
   coins: number;
   totalCoins: number;
   distance: number;
+  streakBest: number;
   isNewBest: boolean;
   causeLabel: string;
 }
@@ -113,6 +125,7 @@ export interface HudState {
   paceMultiplier: number;
   coins: number;
   totalCoins: number;
+  streak: number;
   hasShield: boolean;
   doubleScoreActive: boolean;
   doubleCoinsActive: boolean;

@@ -49,6 +49,7 @@ import {
   type Obstacle,
   type ObstacleKind,
   type RunSnapshot,
+  type ShockRing,
   type SignProp,
 } from './types';
 
@@ -120,10 +121,17 @@ export class GameEngine {
   private lastObstacleKind: ObstacleKind | null = null;
   private lastHudScore = -1;
   private lastHudLevel = -1;
+  private lastHudStreak = -1;
   private lastIsNight = false;
   private lastDoubleScoreActive = false;
   private lastDoubleCoinsActive = false;
   private lastShieldActive = false;
+  private streak = 0;
+  private streakBest = 0;
+  private streakTimer = 0;
+  private coinChain = 0;
+  private coinChainTimer = 0;
+  private trailAccum = 0;
   private snapshot: RunSnapshot | null = null;
 
   private dino: DinoState;
@@ -132,6 +140,7 @@ export class GameEngine {
   private clouds: CloudProp[] = [];
   private signs: SignProp[] = [];
   private popups: FloatingPopup[] = [];
+  private rings: ShockRing[] = [];
 
   private jumpHeld = false;
   private jumpJustReleased = false;
@@ -435,15 +444,23 @@ export class GameEngine {
     this.snapshot = null;
     this.lastHudScore = -1;
     this.lastHudLevel = -1;
+    this.lastHudStreak = -1;
     this.lastIsNight = false;
     this.lastDoubleScoreActive = false;
     this.lastDoubleCoinsActive = false;
     this.lastShieldActive = false;
+    this.streak = 0;
+    this.streakBest = 0;
+    this.streakTimer = 0;
+    this.coinChain = 0;
+    this.coinChainTimer = 0;
+    this.trailAccum = 0;
 
     this.obstacles = [];
     this.collectibles = [];
     this.signs = [{ x: this.worldW * 0.72, label: 'LVL 1' }];
     this.popups = [];
+    this.rings = [];
     this.particles.clearDynamic();
     this.lastObstacleKind = null;
     this.nextSpawnX = Math.max(this.worldW + 100, 820);
@@ -476,6 +493,9 @@ export class GameEngine {
     this.collectibles = [];
     this.signs = [];
     this.popups = [];
+    this.rings = [];
+    this.streak = 0;
+    this.streakTimer = 0;
     this.defeatDelayTimer = 0;
     this.hitstopTimer = 0;
     this.shakeTrauma = 0;
@@ -508,6 +528,7 @@ export class GameEngine {
       coins: this.coins,
       totalCoins: this.totalCoins,
       distance: Math.floor(this.scrollDist / 26),
+      streakBest: this.streakBest,
       isNewBest,
       causeLabel: this.pendingDefeatCause || 'Obstacle',
     };
@@ -529,6 +550,7 @@ export class GameEngine {
     if (
       !force &&
       this.level === this.lastHudLevel &&
+      this.streak === this.lastHudStreak &&
       palette.isNight === this.lastIsNight &&
       isDouble === this.lastDoubleScoreActive &&
       isDoubleCoins === this.lastDoubleCoinsActive &&
@@ -550,6 +572,7 @@ export class GameEngine {
 
     this.lastHudScore = intScore;
     this.lastHudLevel = this.level;
+    this.lastHudStreak = this.streak;
     this.lastIsNight = palette.isNight;
     this.lastDoubleScoreActive = isDouble;
     this.lastDoubleCoinsActive = isDoubleCoins;
@@ -571,12 +594,33 @@ export class GameEngine {
       paceMultiplier: pace,
       coins: this.coins,
       totalCoins: this.totalCoins,
+      streak: this.streak,
       hasShield,
       doubleScoreActive: isDouble,
       doubleCoinsActive: isDoubleCoins,
       isNight: palette.isNight,
       muted: this.sound.isMuted(),
       snapshot: this.snapshot,
+    });
+  }
+
+  private spawnRing(
+    x: number,
+    y: number,
+    maxRadius: number,
+    color: string,
+    maxLife = 0.42,
+    lineWidth = 4.5
+  ): void {
+    this.rings.push({
+      x,
+      y,
+      radius: 10,
+      maxRadius,
+      color,
+      life: 0,
+      maxLife,
+      lineWidth,
     });
   }
 
@@ -631,10 +675,10 @@ export class GameEngine {
     const comboExtra = groupCount > 1 ? 32 * (groupCount - 1) : 0;
     const gap = lerp(minGap, maxGap, Math.random()) + comboExtra;
 
-    // Place golden coin arcs cleanly over the obstacle group to reward clearing big combos!
-    if (Math.random() < 0.65) {
+    // Reward clearing obstacle combos with exciting golden coin arcs & rare power-ups!
+    if (Math.random() < 0.72) {
       const overObs =
-        Math.random() < 0.68 && firstKind !== 'pterodactyl' && firstKind !== 'bird';
+        Math.random() < 0.72 && firstKind !== 'pterodactyl' && firstKind !== 'bird';
       const coinX = overObs
         ? groupStartX + groupTotalW * 0.5 - 12
         : groupStartX + groupTotalW + gap * 0.46;
@@ -652,7 +696,18 @@ export class GameEngine {
       } else if (this.dino.shieldTimer <= 0 && this.level >= 2 && Math.random() < 0.12) {
         pickupKind = 'shield';
       }
-      this.collectibles.push(createCollectible(this.nextId++, coinX, coinY, pickupKind));
+
+      if (pickupKind === 'coin' && overObs && (groupCount >= 2 || Math.random() < 0.35)) {
+        // Thrilling 3-coin jump arc for combo clears!
+        const arcSpread = Math.min(54, Math.max(38, groupTotalW * 0.42));
+        for (let k = -1; k <= 1; k++) {
+          const ax = coinX + k * arcSpread;
+          const ay = coinY + (k === 0 ? -12 : 10);
+          this.collectibles.push(createCollectible(this.nextId++, ax, ay, 'coin'));
+        }
+      } else {
+        this.collectibles.push(createCollectible(this.nextId++, coinX, coinY, pickupKind));
+      }
     }
 
     this.lastObstacleKind = lastKind;
@@ -737,8 +792,10 @@ export class GameEngine {
     if (nextLevel > this.level) {
       this.level = nextLevel;
       this.levelFlash = 1;
+      this.shakeTrauma = Math.max(this.shakeTrauma, 0.25);
       this.sound.playLevelUp();
       this.particles.spawnMilestoneConfetti(this.worldW);
+      this.spawnRing(this.dino.x + 26, GROUND_Y + this.dino.y - 28, 128, '#fde047', 0.55, 6);
       this.signs.push({ x: this.worldW + 60, label: `LVL ${this.level}` });
       this.popups.push({
         x: this.worldW * 0.5,
@@ -750,6 +807,45 @@ export class GameEngine {
         maxLife: 1.25,
       });
       this.emitHud(true);
+    }
+
+    // Decay combo timers gently
+    if (this.streakTimer > 0) {
+      this.streakTimer = Math.max(0, this.streakTimer - dt);
+      if (this.streakTimer === 0 && this.streak > 0) {
+        this.streak = 0;
+        this.emitHud(true);
+      }
+    }
+    if (this.coinChainTimer > 0) {
+      this.coinChainTimer = Math.max(0, this.coinChainTimer - dt);
+      if (this.coinChainTimer === 0) {
+        this.coinChain = 0;
+      }
+    }
+
+    // Energetic spark trails behind Rex during active power-ups or hot streaks!
+    const activeTrailColor =
+      this.dino.doubleScoreTimer > 0
+        ? '#c084fc'
+        : this.dino.doubleCoinsTimer > 0
+          ? '#fde047'
+          : this.dino.shieldTimer > 0
+            ? '#5eead4'
+            : this.streak >= 3
+              ? '#fb923c'
+              : null;
+    if (activeTrailColor) {
+      this.trailAccum += dt;
+      if (this.trailAccum >= 0.045) {
+        this.trailAccum = 0;
+        this.particles.spawnTrailSpark(
+          this.dino.x + 8,
+          GROUND_Y + this.dino.y - (this.dino.isDucking ? 18 : 30),
+          activeTrailColor,
+          this.speed
+        );
+      }
     }
 
     const phys = stepDinoPhysics(
@@ -773,7 +869,8 @@ export class GameEngine {
       this.sound.playLand(this.duckHeld);
       this.particles.spawnLandingBurst(this.dino.x + 26, GROUND_Y, this.duckHeld);
       if (this.duckHeld) {
-        this.shakeTrauma = Math.max(this.shakeTrauma, 0.14);
+        this.shakeTrauma = Math.max(this.shakeTrauma, 0.22);
+        this.spawnRing(this.dino.x + 26, GROUND_Y, 52, '#fef08a', 0.3, 3.2);
       }
     }
 
@@ -800,6 +897,9 @@ export class GameEngine {
       if (obs.kind === 'pterodactyl' || obs.kind === 'bird') {
         const extraAirFactor = 0.1 + Math.min(0.18, (this.level - 1) * 0.015);
         obs.x -= dx * extraAirFactor;
+        // Lively bobbing strictly upward from baseY so ducking clearance stays 100% safe!
+        const bobAmp = obs.kind === 'bird' ? 10 : 7;
+        obs.y = obs.baseY - Math.abs(Math.sin(this.timeSec * 3.8 + obs.phaseOffset)) * bobAmp;
       }
 
       const obsBox = getObstacleHitbox(obs);
@@ -809,9 +909,10 @@ export class GameEngine {
         if (this.dino.shieldTimer > 0) {
           this.dino.flashTimer = 0.05;
           this.hitstopTimer = 0.03;
-          this.shakeTrauma = Math.max(this.shakeTrauma, 0.36);
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.38);
           this.sound.playShieldBreak();
           this.particles.spawnShieldShatter(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5);
+          this.spawnRing(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, 76, '#5eead4', 0.38, 5);
           this.popups.push({
             x: this.dino.x + 26,
             y: GROUND_Y + this.dino.y - 68,
@@ -834,11 +935,12 @@ export class GameEngine {
           this.pendingDefeatCause = getObstacleCauseLabel(obs.kind);
           this.sound.playCrash();
           this.particles.spawnCrashBurst(this.dino.x + 26, GROUND_Y + this.dino.y - 28);
+          this.spawnRing(this.dino.x + 26, GROUND_Y + this.dino.y - 28, 86, '#ef4444', 0.45, 5.5);
           return;
         }
       }
 
-      // Close-call reward when skimming cleanly over/under an obstacle
+      // Close-call adrenaline reward & escalating streak combo when skimming cleanly past!
       if (!obs.passed && obs.x + obs.w < this.dino.x) {
         obs.passed = true;
         if (!obs.closeCallAwarded) {
@@ -846,20 +948,41 @@ export class GameEngine {
             obs.kind === 'pterodactyl' || obs.kind === 'bird'
               ? Math.abs(dinoBox.y - (obsBox.y + obsBox.h))
               : Math.abs(dinoBox.y + dinoBox.h - obsBox.y);
-          if (vertGap < 34) {
+          if (vertGap < 44) {
             obs.closeCallAwarded = true;
-            const bonus = getCloseCallBonus(this.level, this.dino.doubleScoreTimer > 0);
+            this.streak = Math.min(10, this.streak + 1);
+            this.streakBest = Math.max(this.streakBest, this.streak);
+            this.streakTimer = 6.0;
+            const streakMult = 1 + (this.streak - 1) * 0.25;
+            const bonus = Math.round(
+              getCloseCallBonus(this.level, this.dino.doubleScoreTimer > 0) * streakMult
+            );
             this.score += bonus;
-            this.sound.playCloseCall();
+            this.sound.playCloseCall(this.streak);
+            this.particles.spawnCloseCallBurst(
+              this.dino.x + 28,
+              GROUND_Y + this.dino.y - 28,
+              this.streak
+            );
+            this.spawnRing(
+              this.dino.x + 28,
+              GROUND_Y + this.dino.y - 28,
+              46 + this.streak * 6,
+              this.streak >= 4 ? '#fb923c' : '#fde047',
+              0.32,
+              3.5
+            );
+            this.shakeTrauma = Math.max(this.shakeTrauma, 0.08 + this.streak * 0.015);
             this.popups.push({
               x: this.dino.x + 28,
-              y: GROUND_Y + this.dino.y - 66,
-              vy: -46,
-              text: `+${bonus}`,
-              color: '#fef08a',
+              y: GROUND_Y + this.dino.y - 68,
+              vy: -52,
+              text: this.streak >= 2 ? `CLOSE ×${this.streak}! +${bonus}` : `CLOSE! +${bonus}`,
+              color: this.streak >= 4 ? '#fdba74' : '#fef08a',
               life: 0,
-              maxLife: 0.72,
+              maxLife: 0.82,
             });
+            this.emitHud(true);
           }
         }
       }
@@ -880,6 +1003,7 @@ export class GameEngine {
           this.dino.shieldTimer = SHIELD_DURATION_SEC;
           this.sound.playShieldPickup();
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, true);
+          this.spawnRing(c.x + c.w / 2, c.y + c.h / 2, 74, '#5eead4', 0.42, 4.5);
           this.popups.push({
             x: c.x + c.w / 2,
             y: c.y - 4,
@@ -894,6 +1018,8 @@ export class GameEngine {
           this.dino.doubleScoreTimer = DOUBLE_SCORE_DURATION_SEC;
           this.sound.playDoubleScorePickup();
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, false);
+          this.spawnRing(c.x + c.w / 2, c.y + c.h / 2, 82, '#c084fc', 0.46, 5);
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.16);
           this.popups.push({
             x: c.x + c.w / 2,
             y: c.y - 6,
@@ -908,6 +1034,8 @@ export class GameEngine {
           this.dino.doubleCoinsTimer = DOUBLE_COINS_DURATION_SEC;
           this.sound.playDoubleCoinsPickup();
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, false);
+          this.spawnRing(c.x + c.w / 2, c.y + c.h / 2, 82, '#fde047', 0.46, 5);
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.16);
           this.popups.push({
             x: c.x + c.w / 2,
             y: c.y - 6,
@@ -927,7 +1055,9 @@ export class GameEngine {
           this.totalCoins += coinAmt;
           // Persist coins immediately so they are never lost on restart, title return, or refresh
           writeStorage(STORAGE_COINS_KEY, String(this.totalCoins));
-          this.sound.playCoin();
+          this.sound.playCoin(this.coinChain);
+          this.coinChain = Math.min(6, this.coinChain + 1);
+          this.coinChainTimer = 1.15;
           this.particles.spawnGiftSparkles(c.x + c.w / 2, c.y + c.h / 2, false);
           this.popups.push({
             x: c.x + c.w / 2,
@@ -947,6 +1077,7 @@ export class GameEngine {
 
     this.particles.update(dt, this.speed, this.timeSec);
     this.updatePopups(dt);
+    this.updateRings(dt);
     this.emitHud(false);
   }
 
@@ -959,6 +1090,19 @@ export class GameEngine {
       if (p.life >= p.maxLife) {
         this.popups.splice(i, 1);
       }
+    }
+  }
+
+  private updateRings(dt: number): void {
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.life += dt;
+      if (r.life >= r.maxLife) {
+        this.rings.splice(i, 1);
+        continue;
+      }
+      const ease = 1 - Math.pow(1 - r.life / r.maxLife, 3);
+      r.radius = 10 + (r.maxRadius - 10) * ease;
     }
   }
 
@@ -983,6 +1127,7 @@ export class GameEngine {
       scrollDist: this.scrollDist,
       speed: this.speed,
       level: this.level,
+      streak: this.streak,
       palette,
       dino: this.dino,
       obstacles: this.obstacles,
@@ -990,6 +1135,7 @@ export class GameEngine {
       clouds: this.clouds,
       signs: this.signs,
       popups: this.popups,
+      rings: this.rings,
       particles: this.particles,
       shakeX,
       shakeY,
