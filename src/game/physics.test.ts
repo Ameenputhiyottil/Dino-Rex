@@ -12,6 +12,7 @@ import {
   getCloseCallBonus,
   getCoinAmount,
   getCoinBonus,
+  getCoinSpawnChance,
   getFullJumpAirTime,
   getJumpCueDistance,
   getLevelFromElapsed,
@@ -29,6 +30,7 @@ import {
   pickGroupCount,
   pickObstacleKind,
   rectsOverlap,
+  shouldSpawnTripleCoinArc,
   SPEED_STEP_PER_LEVEL,
   stepDinoPhysics,
 } from './physics';
@@ -270,4 +272,19 @@ test('state machine supports Game Over and clean restart transitions', () => {
   assert.equal(canTransitionPhase('playing', 'paused'), true);
   assert.equal(canTransitionPhase('paused', 'playing'), true);
   assert.equal(canTransitionPhase('gameover', 'paused'), false);
+});
+
+test('3-coin arcs never spawn before level 8 and unlock over combos at higher levels', () => {
+  for (let lvl = 1; lvl <= 7; lvl++) {
+    assert.equal(shouldSpawnTripleCoinArc(lvl, 1, 0), false);
+    assert.equal(shouldSpawnTripleCoinArc(lvl, 2, 0), false);
+    assert.equal(shouldSpawnTripleCoinArc(lvl, 3, 0), false);
+  }
+  assert.equal(shouldSpawnTripleCoinArc(8, 1, 0), false);
+  assert.equal(shouldSpawnTripleCoinArc(8, 2, 0.2), true);
+  assert.equal(shouldSpawnTripleCoinArc(8, 2, 0.3), false);
+  assert.equal(shouldSpawnTripleCoinArc(10, 2, 0.4), true);
+  assert.equal(shouldSpawnTripleCoinArc(10, 3, 0.5), false);
+  assert.ok(getCoinSpawnChance(1) < getCoinSpawnChance(8));
+  assert.ok(getCoinSpawnChance(8) < getCoinSpawnChance(10));
 });

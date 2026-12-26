@@ -232,6 +232,22 @@ export function getMaxSpawnGap(speed: number, level: number): number {
   return baseMin + spread;
 }
 
+export function getCoinSpawnChance(level: number): number {
+  if (level >= 10) return 0.56;
+  if (level >= 8) return 0.52;
+  return 0.46;
+}
+
+export function shouldSpawnTripleCoinArc(
+  level: number,
+  groupCount: number,
+  roll: number
+): boolean {
+  if (level < 8 || groupCount < 2) return false;
+  const chance = level >= 10 ? 0.45 : 0.25;
+  return roll < chance;
+}
+
 /**
  * Recommended ideal jump-zone lead distance before a ground obstacle,
  * so the track's subtle jump guide helps players read timing cleanly.

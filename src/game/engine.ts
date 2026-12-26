@@ -13,6 +13,7 @@ import {
   getCloseCallBonus,
   getCoinAmount,
   getCoinBonus,
+  getCoinSpawnChance,
   getDinoHitbox,
   getLevelFromElapsed,
   getLevelProgressFromElapsed,
@@ -25,6 +26,7 @@ import {
   pickGroupCount,
   pickObstacleKind,
   rectsOverlap,
+  shouldSpawnTripleCoinArc,
   stepDinoPhysics,
 } from './physics';
 import { renderScene } from './renderer';
@@ -675,10 +677,10 @@ export class GameEngine {
     const comboExtra = groupCount > 1 ? 32 * (groupCount - 1) : 0;
     const gap = lerp(minGap, maxGap, Math.random()) + comboExtra;
 
-    // Reward clearing obstacle combos with exciting golden coin arcs & rare power-ups!
-    if (Math.random() < 0.72) {
+    // Balanced coin frequency; 3-coin arcs only unlock at Level 8+ over multi-obstacle combos
+    if (Math.random() < getCoinSpawnChance(this.level)) {
       const overObs =
-        Math.random() < 0.72 && firstKind !== 'pterodactyl' && firstKind !== 'bird';
+        Math.random() < 0.68 && firstKind !== 'pterodactyl' && firstKind !== 'bird';
       const coinX = overObs
         ? groupStartX + groupTotalW * 0.5 - 12
         : groupStartX + groupTotalW + gap * 0.46;
@@ -697,8 +699,12 @@ export class GameEngine {
         pickupKind = 'shield';
       }
 
-      if (pickupKind === 'coin' && overObs && (groupCount >= 2 || Math.random() < 0.35)) {
-        // Thrilling 3-coin jump arc for combo clears!
+      if (
+        pickupKind === 'coin' &&
+        overObs &&
+        shouldSpawnTripleCoinArc(this.level, groupCount, Math.random())
+      ) {
+        // Thrilling 3-coin jump arc unlocked strictly at high levels (8+)!
         const arcSpread = Math.min(54, Math.max(38, groupTotalW * 0.42));
         for (let k = -1; k <= 1; k++) {
           const ax = coinX + k * arcSpread;
@@ -953,10 +959,8 @@ export class GameEngine {
             this.streak = Math.min(10, this.streak + 1);
             this.streakBest = Math.max(this.streakBest, this.streak);
             this.streakTimer = 6.0;
-            const streakMult = 1 + (this.streak - 1) * 0.25;
-            const bonus = Math.round(
-              getCloseCallBonus(this.level, this.dino.doubleScoreTimer > 0) * streakMult
-            );
+            // Keep jump/close-call streak exciting visually & audibly without multiplying score
+            const bonus = getCloseCallBonus(this.level, this.dino.doubleScoreTimer > 0);
             this.score += bonus;
             this.sound.playCloseCall(this.streak);
             this.particles.spawnCloseCallBurst(
