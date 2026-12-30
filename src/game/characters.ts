@@ -26,6 +26,8 @@ export type CharacterAccessory =
   | 'prism_crown'
   | 'royal_crown';
 
+export type SkinPattern = 'none' | 'spots' | 'stripes' | 'scales' | 'gilded' | 'aurora';
+
 export interface CharacterSpec {
   id: string;
   name: string;
@@ -39,6 +41,8 @@ export interface CharacterSpec {
   accent: string;
   accentAlt?: string;
   accessory: CharacterAccessory;
+  pattern?: SkinPattern;
+  trim?: string;
 }
 
 export const DEFAULT_CHARACTER_ID = 'classic_rex';

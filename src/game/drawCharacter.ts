@@ -742,6 +742,208 @@ export interface DrawCharacterOptions {
   localOrigin?: boolean;
 }
 
+function drawDecorativePattern(
+  ctx: CanvasRenderingContext2D,
+  c: CharacterSpec,
+  isDuck: boolean,
+  timeSec: number
+): void {
+  const pattern = c.pattern;
+  if (!pattern || pattern === 'none') return;
+
+  const trim = c.trim ?? c.accent;
+  const alt = c.accentAlt ?? c.belly;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (pattern === 'spots') {
+    // Velvet Rose: pearl-gold teardrop spots & soft cheek shimmer
+    const spots = isDuck
+      ? [
+          [-10, -21, 2.5],
+          [-2, -23, 2.2],
+          [5, -20, 2.1],
+          [-20, -17, 1.8],
+        ]
+      : [
+          [-7, -33, 2.6],
+          [-9, -25, 2.1],
+          [-2, -28, 2.2],
+          [-20, -26, 2.0],
+          [-14, -21, 1.8],
+        ];
+    for (let i = 0; i < spots.length; i++) {
+      const [sx, sy, r] = spots[i];
+      ctx.fillStyle = i % 2 === 0 ? trim : alt;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Delicate gold belly seam
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    if (isDuck) {
+      ctx.ellipse(2, -12, 13, 5, 0, 0.2, Math.PI - 0.2);
+    } else {
+      ctx.moveTo(0, -33);
+      ctx.quadraticCurveTo(10, -28, 7.5, -16);
+    }
+    ctx.stroke();
+  } else if (pattern === 'scales') {
+    // Jade Porcelain: warm brass crescent scale filigree
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.9;
+    const arcs = isDuck
+      ? [
+          [-12, -20],
+          [-4, -21],
+          [4, -19],
+        ]
+      : [
+          [-8, -32],
+          [-2, -31],
+          [-10, -24],
+          [-4, -23],
+          [-18, -24],
+        ];
+    for (const [ax, ay] of arcs) {
+      ctx.beginPath();
+      ctx.arc(ax, ay, 3.2, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    }
+    ctx.fillStyle = alt;
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    if (isDuck) ctx.arc(16, -24, 1.8, 0, Math.PI * 2);
+    else ctx.arc(-1, -54, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pattern === 'stripes') {
+    // Sunset Opal: diagonal sunlit & rose-pearl decorative bands
+    ctx.lineWidth = 2.6;
+    if (isDuck) {
+      ctx.strokeStyle = alt;
+      ctx.beginPath();
+      ctx.moveTo(-14, -22);
+      ctx.lineTo(-9, -15);
+      ctx.stroke();
+      ctx.strokeStyle = trim;
+      ctx.beginPath();
+      ctx.moveTo(-5, -24);
+      ctx.lineTo(0, -16);
+      ctx.stroke();
+      ctx.strokeStyle = alt;
+      ctx.beginPath();
+      ctx.moveTo(4, -23);
+      ctx.lineTo(8, -16);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = alt;
+      ctx.beginPath();
+      ctx.moveTo(-12, -31);
+      ctx.lineTo(-5, -28);
+      ctx.stroke();
+      ctx.strokeStyle = trim;
+      ctx.beginPath();
+      ctx.moveTo(-13, -24);
+      ctx.lineTo(-4, -21);
+      ctx.stroke();
+      ctx.strokeStyle = alt;
+      ctx.beginPath();
+      ctx.moveTo(-25, -31);
+      ctx.lineTo(-19, -24);
+      ctx.stroke();
+      ctx.strokeStyle = trim;
+      ctx.beginPath();
+      ctx.moveTo(-19, -25);
+      ctx.lineTo(-14, -19);
+      ctx.stroke();
+    }
+  } else if (pattern === 'gilded') {
+    // Obsidian Gold: gleaming 24k gold collar, tail cuff & belly rim
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2.1;
+    if (isDuck) {
+      ctx.beginPath();
+      ctx.moveTo(-11, -18);
+      ctx.lineTo(-2, -23);
+      ctx.lineTo(7, -18);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-26, -18);
+      ctx.lineTo(-21, -12);
+      ctx.stroke();
+    } else {
+      // Gold chevron sash
+      ctx.beginPath();
+      ctx.moveTo(-12, -31);
+      ctx.lineTo(-3, -24);
+      ctx.lineTo(6, -32);
+      ctx.stroke();
+      // Gold belly edge
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.quadraticCurveTo(13, -29, 8, -15);
+      ctx.stroke();
+      // Tail gold ring
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-23, -30);
+      ctx.lineTo(-18, -22);
+      ctx.stroke();
+    }
+    // Tiny diamond sparkle on head/cheek
+    ctx.fillStyle = alt;
+    const dx = isDuck ? 14 : 1;
+    const dy = isDuck ? -22 : -47;
+    ctx.beginPath();
+    ctx.moveTo(dx, dy - 3);
+    ctx.lineTo(dx + 2.4, dy);
+    ctx.lineTo(dx, dy + 3);
+    ctx.lineTo(dx - 2.4, dy);
+    ctx.closePath();
+    ctx.fill();
+  } else if (pattern === 'aurora') {
+    // Royal Aurora: shimmering iridescent cyan-violet wave ribbon
+    const shimmer = 0.7 + 0.3 * Math.sin(timeSec * 4.8);
+    ctx.globalAlpha = shimmer;
+    const grad = ctx.createLinearGradient(isDuck ? -22 : -24, -36, 12, -16);
+    grad.addColorStop(0, alt);
+    grad.addColorStop(0.55, trim);
+    grad.addColorStop(1, '#ffffff');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    if (isDuck) {
+      ctx.moveTo(-24, -17);
+      ctx.quadraticCurveTo(-12, -25, -2, -19);
+      ctx.quadraticCurveTo(6, -15, 11, -21);
+    } else {
+      ctx.moveTo(-26, -32);
+      ctx.quadraticCurveTo(-16, -24, -8, -32);
+      ctx.quadraticCurveTo(-2, -37, 4, -29);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    const px = isDuck ? -3 : -6;
+    const py = isDuck ? -22 : -23;
+    ctx.beginPath();
+    ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.arc(px - 6, py + 4, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 export function drawCharacterSprite(
   ctx: CanvasRenderingContext2D,
   dino: DinoState,
@@ -853,6 +1055,10 @@ export function drawCharacterSprite(
     ctx.ellipse(2, -12, 13, 5, 0, 0, Math.PI);
     ctx.fill();
 
+    if (dino.flashTimer <= 0) {
+      drawDecorativePattern(ctx, character, true, timeSec);
+    }
+
     ctx.fillStyle = bodyFill;
     roundRect(ctx, 10, -28, 28, 17, 6);
     ctx.fill();
@@ -915,6 +1121,10 @@ export function drawCharacterSprite(
     ctx.quadraticCurveTo(-2, -14, -2, -24);
     ctx.closePath();
     ctx.fill();
+
+    if (dino.flashTimer <= 0) {
+      drawDecorativePattern(ctx, character, false, timeSec);
+    }
 
     // Little front arm
     ctx.strokeStyle = outline;

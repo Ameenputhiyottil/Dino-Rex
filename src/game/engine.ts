@@ -6,6 +6,13 @@ import {
   normalizeOwnedCharacters,
   purchaseCharacter as resolvePurchaseCharacter,
 } from './characters';
+import {
+  applySkinToCharacter,
+  normalizeOwnedSkins,
+  normalizeSelectedSkins,
+  purchaseCharacterSkin as resolvePurchaseSkin,
+  selectCharacterSkin as resolveSelectSkin,
+} from './skins';
 import { ParticleSystem } from './particles';
 import {
   canTransitionPhase,
@@ -49,7 +56,9 @@ import {
   STORAGE_COINS_KEY,
   STORAGE_MUTE_KEY,
   STORAGE_OWNED_CHARS_KEY,
+  STORAGE_OWNED_SKINS_KEY,
   STORAGE_SELECTED_CHAR_KEY,
+  STORAGE_SELECTED_SKINS_KEY,
   WORLD_HEIGHT,
   type CloudProp,
   type Collectible,
@@ -142,6 +151,8 @@ export class GameEngine {
   private totalCoins = 0;
   private ownedCharacterIds: string[] = [DEFAULT_CHARACTER_ID];
   private selectedCharacterId: string = DEFAULT_CHARACTER_ID;
+  private ownedSkinsByChar: Record<string, string[]> = {};
+  private selectedSkinByChar: Record<string, string> = {};
   private nextId = 1;
   private hitstopTimer = 0;
   private defeatDelayTimer = 0;
@@ -207,6 +218,11 @@ export class GameEngine {
     const savedChar = readStringStorage(STORAGE_SELECTED_CHAR_KEY);
     this.selectedCharacterId =
       (savedChar && resolveEquipCharacter(this.ownedCharacterIds, savedChar)) || DEFAULT_CHARACTER_ID;
+    this.ownedSkinsByChar = normalizeOwnedSkins(readJsonStorage(STORAGE_OWNED_SKINS_KEY));
+    this.selectedSkinByChar = normalizeSelectedSkins(
+      readJsonStorage(STORAGE_SELECTED_SKINS_KEY),
+      this.ownedSkinsByChar
+    );
     const savedMute = readNumberStorage(STORAGE_MUTE_KEY) === 1;
     this.sound = new SoundEngine(savedMute);
     this.particles = new ParticleSystem();
@@ -575,6 +591,43 @@ export class GameEngine {
     return true;
   }
 
+  buyCharacterSkin(characterId: string, skinId: string): { ok: boolean; reason?: string } {
+    const result = resolvePurchaseSkin(
+      {
+        totalCoins: this.totalCoins,
+        ownedCharacterIds: this.ownedCharacterIds,
+        ownedSkins: this.ownedSkinsByChar,
+        selectedSkins: this.selectedSkinByChar,
+      },
+      characterId,
+      skinId
+    );
+    if (!result.ok) {
+      return { ok: false, reason: result.reason };
+    }
+    this.totalCoins = result.totalCoins;
+    this.ownedSkinsByChar = result.ownedSkins;
+    this.selectedSkinByChar = result.selectedSkins;
+    writeStorage(STORAGE_COINS_KEY, String(this.totalCoins));
+    writeStorage(STORAGE_OWNED_SKINS_KEY, JSON.stringify(this.ownedSkinsByChar));
+    writeStorage(STORAGE_SELECTED_SKINS_KEY, JSON.stringify(this.selectedSkinByChar));
+    this.sound.playPurchase();
+    this.emitHud(true);
+    return { ok: true };
+  }
+
+  selectCharacterSkin(characterId: string, skinId: string): boolean {
+    if (!this.ownedCharacterIds.includes(characterId)) return false;
+    const next = resolveSelectSkin(this.ownedSkinsByChar, characterId, skinId);
+    if (!next) return false;
+    if ((this.selectedSkinByChar[characterId] ?? 'default') === next) return true;
+    this.selectedSkinByChar = { ...this.selectedSkinByChar, [characterId]: next };
+    writeStorage(STORAGE_SELECTED_SKINS_KEY, JSON.stringify(this.selectedSkinByChar));
+    this.sound.playSelect();
+    this.emitHud(true);
+    return true;
+  }
+
   setInputSuspended(suspended: boolean): void {
     this.inputSuspended = suspended;
     if (suspended) {
@@ -667,6 +720,8 @@ export class GameEngine {
       muted: this.sound.isMuted(),
       selectedCharacterId: this.selectedCharacterId,
       ownedCharacterIds: this.ownedCharacterIds,
+      ownedSkinsByChar: this.ownedSkinsByChar,
+      selectedSkinByChar: this.selectedSkinByChar,
       snapshot: this.snapshot,
     });
   }
@@ -1184,7 +1239,10 @@ export class GameEngine {
       level: this.level,
       palette,
       dino: this.dino,
-      character: getCharacterById(this.selectedCharacterId),
+      character: applySkinToCharacter(
+        getCharacterById(this.selectedCharacterId),
+        this.selectedSkinByChar[this.selectedCharacterId]
+      ),
       obstacles: this.obstacles,
       collectibles: this.collectibles,
       clouds: this.clouds,

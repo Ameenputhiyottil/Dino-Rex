@@ -35,6 +35,8 @@ const INITIAL_HUD: HudState = {
   muted: false,
   selectedCharacterId: DEFAULT_CHARACTER_ID,
   ownedCharacterIds: [DEFAULT_CHARACTER_ID],
+  ownedSkinsByChar: {},
+  selectedSkinByChar: {},
   snapshot: null,
 };
 
@@ -141,6 +143,14 @@ export default function App() {
     engineRef.current?.selectCharacter(characterId);
   };
 
+  const handleBuySkin = (characterId: string, skinId: string) => {
+    engineRef.current?.buyCharacterSkin(characterId, skinId);
+  };
+
+  const handleSelectSkin = (characterId: string, skinId: string) => {
+    engineRef.current?.selectCharacterSkin(characterId, skinId);
+  };
+
   const labelTone = hud.isNight
     ? 'text-[#cbd5e1] hud-dark-shadow'
     : 'text-[#334155] hud-light-shadow';
@@ -217,8 +227,12 @@ export default function App() {
                 totalCoins={hud.totalCoins}
                 ownedIds={hud.ownedCharacterIds}
                 selectedId={hud.selectedCharacterId}
+                ownedSkinsByChar={hud.ownedSkinsByChar}
+                selectedSkinByChar={hud.selectedSkinByChar}
                 onBuy={handleBuyCharacter}
                 onSelect={handleSelectCharacter}
+                onBuySkin={handleBuySkin}
+                onSelectSkin={handleSelectSkin}
                 onClose={() => setStoreOpen(false)}
               />
             )}
