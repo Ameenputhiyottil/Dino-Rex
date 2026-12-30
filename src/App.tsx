@@ -7,8 +7,11 @@ import {
   ShieldIcon,
   SoundOffIcon,
   SoundOnIcon,
+  StoreIcon,
 } from './components/HudIcons';
+import { CharacterStore } from './components/CharacterStore';
 import { TitleEmblem } from './components/TitleEmblem';
+import { CHARACTERS, DEFAULT_CHARACTER_ID } from './game/characters';
 import { GameEngine } from './game/engine';
 import {
   DOUBLE_COINS_DURATION_SEC,
@@ -30,6 +33,8 @@ const INITIAL_HUD: HudState = {
   doubleCoinsActive: false,
   isNight: false,
   muted: false,
+  selectedCharacterId: DEFAULT_CHARACTER_ID,
+  ownedCharacterIds: [DEFAULT_CHARACTER_ID],
   snapshot: null,
 };
 
@@ -44,6 +49,11 @@ export default function App() {
   const doubleCoinsBarRef = useRef<HTMLDivElement | null>(null);
   const shieldBarRef = useRef<HTMLDivElement | null>(null);
   const [hud, setHud] = useState<HudState>(INITIAL_HUD);
+  const [storeOpen, setStoreOpen] = useState(false);
+
+  useEffect(() => {
+    engineRef.current?.setInputSuspended(storeOpen && hud.phase === 'title');
+  }, [storeOpen, hud.phase]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -119,7 +129,16 @@ export default function App() {
 
   const handleTitle = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
+    setStoreOpen(false);
     engineRef.current?.returnToTitle();
+  };
+
+  const handleBuyCharacter = (characterId: string) => {
+    engineRef.current?.buyCharacter(characterId);
+  };
+
+  const handleSelectCharacter = (characterId: string) => {
+    engineRef.current?.selectCharacter(characterId);
   };
 
   const labelTone = hud.isNight
@@ -147,36 +166,62 @@ export default function App() {
             <div className="flex flex-col items-center mt-1 sm:mt-3 gap-5">
               <TitleEmblem />
 
-              <button
-                type="button"
-                data-start="true"
-                onClick={handleStart}
-                className="pointer-events-auto cursor-pointer px-10 py-3.5 rounded-xl bg-[#0f766e] hover:bg-[#115e59] active:scale-[0.97] text-[#ffffff] font-display text-2xl font-bold tracking-wide shadow-[0_5px_0_#042f2e,0_12px_26px_rgba(15,23,42,0.28)] border-2 border-[#ffffff]/85 transition-transform duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f59e0b]"
-              >
-                Play
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  data-start="true"
+                  onClick={handleStart}
+                  className="pointer-events-auto cursor-pointer px-10 py-3.5 rounded-xl bg-[#0f766e] hover:bg-[#115e59] active:scale-[0.97] text-[#ffffff] font-display text-2xl font-bold tracking-wide shadow-[0_5px_0_#042f2e,0_12px_26px_rgba(15,23,42,0.28)] border-2 border-[#ffffff]/85 transition-transform duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f59e0b]"
+                >
+                  Play
+                </button>
 
-              {(hud.bestScore > 0 || hud.totalCoins > 0) && (
-                <div className="flex items-center gap-4 text-[#1e293b] font-score text-sm font-bold hud-light-shadow">
-                  {hud.bestScore > 0 && (
-                    <div className="flex items-center gap-1.5" data-testid="title-best">
-                      <CrownIcon className="w-4 h-4" />
-                      <span>Best {hud.bestScore.toString().padStart(5, '0')}</span>
-                    </div>
-                  )}
-                  {hud.totalCoins > 0 && (
-                    <div className="flex items-center gap-1.5" data-testid="title-total-coins">
-                      <CoinIcon className="w-4 h-4" />
-                      <span>{hud.totalCoins}</span>
-                    </div>
-                  )}
+                <button
+                  type="button"
+                  data-testid="btn-open-store"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setStoreOpen(true);
+                  }}
+                  className="pointer-events-auto cursor-pointer px-5 py-3.5 rounded-xl bg-[#f8f5ee]/95 hover:bg-[#ffffff] active:scale-[0.97] text-[#1e293b] font-display text-xl font-bold tracking-wide shadow-[0_5px_0_#b8aa92,0_12px_24px_rgba(15,23,42,0.2)] border-2 border-[#3b2f22]/70 transition-transform duration-150 inline-flex items-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f59e0b]"
+                >
+                  <StoreIcon className="w-5 h-5 text-[#0f766e]" />
+                  <span>Characters</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-4 text-[#1e293b] font-score text-sm font-bold hud-light-shadow">
+                {hud.bestScore > 0 && (
+                  <div className="flex items-center gap-1.5" data-testid="title-best">
+                    <CrownIcon className="w-4 h-4" />
+                    <span>Best {hud.bestScore.toString().padStart(5, '0')}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5" data-testid="title-total-coins">
+                  <CoinIcon className="w-4 h-4" />
+                  <span>{hud.totalCoins}</span>
                 </div>
-              )}
+                <span aria-hidden="true" className="text-[#475569]/60">·</span>
+                <span className="font-sans text-xs font-semibold text-[#334155]">
+                  {hud.ownedCharacterIds.length}/{CHARACTERS.length} unlocked
+                </span>
+              </div>
             </div>
 
             <div className="text-center text-[13px] sm:text-sm font-semibold text-[#3b2f22] tracking-wide whitespace-nowrap">
               Space / ↑ Jump · ↓ Duck · P Pause · M Mute
             </div>
+
+            {storeOpen && (
+              <CharacterStore
+                totalCoins={hud.totalCoins}
+                ownedIds={hud.ownedCharacterIds}
+                selectedId={hud.selectedCharacterId}
+                onBuy={handleBuyCharacter}
+                onSelect={handleSelectCharacter}
+                onClose={() => setStoreOpen(false)}
+              />
+            )}
           </div>
         )}
 

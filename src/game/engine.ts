@@ -1,4 +1,11 @@
 import { SoundEngine } from './audio';
+import {
+  DEFAULT_CHARACTER_ID,
+  equipCharacter as resolveEquipCharacter,
+  getCharacterById,
+  normalizeOwnedCharacters,
+  purchaseCharacter as resolvePurchaseCharacter,
+} from './characters';
 import { ParticleSystem } from './particles';
 import {
   canTransitionPhase,
@@ -41,6 +48,8 @@ import {
   STORAGE_BEST_KEY,
   STORAGE_COINS_KEY,
   STORAGE_MUTE_KEY,
+  STORAGE_OWNED_CHARS_KEY,
+  STORAGE_SELECTED_CHAR_KEY,
   WORLD_HEIGHT,
   type CloudProp,
   type Collectible,
@@ -72,6 +81,24 @@ function writeStorage(key: string, val: string): void {
     window.localStorage.setItem(key, val);
   } catch {
     // ignore storage errors
+  }
+}
+
+function readJsonStorage(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function readStringStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
   }
 }
 
@@ -113,6 +140,8 @@ export class GameEngine {
   private level = 1;
   private coins = 0;
   private totalCoins = 0;
+  private ownedCharacterIds: string[] = [DEFAULT_CHARACTER_ID];
+  private selectedCharacterId: string = DEFAULT_CHARACTER_ID;
   private nextId = 1;
   private hitstopTimer = 0;
   private defeatDelayTimer = 0;
@@ -147,6 +176,7 @@ export class GameEngine {
   private touchStartY: number | null = null;
   private touchMovedDown = false;
   private touchDuckActive = false;
+  private inputSuspended = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -173,6 +203,10 @@ export class GameEngine {
 
     this.bestScore = readNumberStorage(STORAGE_BEST_KEY);
     this.totalCoins = readNumberStorage(STORAGE_COINS_KEY);
+    this.ownedCharacterIds = normalizeOwnedCharacters(readJsonStorage(STORAGE_OWNED_CHARS_KEY));
+    const savedChar = readStringStorage(STORAGE_SELECTED_CHAR_KEY);
+    this.selectedCharacterId =
+      (savedChar && resolveEquipCharacter(this.ownedCharacterIds, savedChar)) || DEFAULT_CHARACTER_ID;
     const savedMute = readNumberStorage(STORAGE_MUTE_KEY) === 1;
     this.sound = new SoundEngine(savedMute);
     this.particles = new ParticleSystem();
@@ -299,6 +333,7 @@ export class GameEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (this.inputSuspended) return;
     const code = e.code;
     if (
       code === 'Space' ||
@@ -506,6 +541,47 @@ export class GameEngine {
     this.emitHud(true);
   }
 
+  buyCharacter(characterId: string): { ok: boolean; reason?: string } {
+    const result = resolvePurchaseCharacter(
+      {
+        totalCoins: this.totalCoins,
+        ownedIds: this.ownedCharacterIds,
+        selectedId: this.selectedCharacterId,
+      },
+      characterId
+    );
+    if (!result.ok) {
+      return { ok: false, reason: result.reason };
+    }
+    this.totalCoins = result.totalCoins;
+    this.ownedCharacterIds = result.ownedIds;
+    this.selectedCharacterId = result.selectedId;
+    writeStorage(STORAGE_COINS_KEY, String(this.totalCoins));
+    writeStorage(STORAGE_OWNED_CHARS_KEY, JSON.stringify(this.ownedCharacterIds));
+    writeStorage(STORAGE_SELECTED_CHAR_KEY, this.selectedCharacterId);
+    this.sound.playPurchase();
+    this.emitHud(true);
+    return { ok: true };
+  }
+
+  selectCharacter(characterId: string): boolean {
+    const next = resolveEquipCharacter(this.ownedCharacterIds, characterId);
+    if (!next) return false;
+    if (this.selectedCharacterId === next) return true;
+    this.selectedCharacterId = next;
+    writeStorage(STORAGE_SELECTED_CHAR_KEY, this.selectedCharacterId);
+    this.sound.playSelect();
+    this.emitHud(true);
+    return true;
+  }
+
+  setInputSuspended(suspended: boolean): void {
+    this.inputSuspended = suspended;
+    if (suspended) {
+      this.clearHeldInputs();
+    }
+  }
+
   private finalizeGameOver(): void {
     const finalScore = Math.floor(this.score);
     const isNewBest = finalScore > this.bestScore;
@@ -589,6 +665,8 @@ export class GameEngine {
       doubleCoinsActive: isDoubleCoins,
       isNight: palette.isNight,
       muted: this.sound.isMuted(),
+      selectedCharacterId: this.selectedCharacterId,
+      ownedCharacterIds: this.ownedCharacterIds,
       snapshot: this.snapshot,
     });
   }
@@ -1106,6 +1184,7 @@ export class GameEngine {
       level: this.level,
       palette,
       dino: this.dino,
+      character: getCharacterById(this.selectedCharacterId),
       obstacles: this.obstacles,
       collectibles: this.collectibles,
       clouds: this.clouds,

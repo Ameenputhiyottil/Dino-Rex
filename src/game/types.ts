@@ -129,6 +129,8 @@ export interface HudState {
   doubleCoinsActive: boolean;
   isNight: boolean;
   muted: boolean;
+  selectedCharacterId: string;
+  ownedCharacterIds: string[];
   snapshot: RunSnapshot | null;
 }
 
@@ -181,6 +183,8 @@ export const DISTANCE_SCORE_RATE = 0.035;
 export const STORAGE_BEST_KEY = 'dino_run_best_score_v1';
 export const STORAGE_COINS_KEY = 'dino_run_total_coins_v1';
 export const STORAGE_MUTE_KEY = 'dino_run_muted_v1';
+export const STORAGE_OWNED_CHARS_KEY = 'dino_run_owned_chars_v1';
+export const STORAGE_SELECTED_CHAR_KEY = 'dino_run_selected_char_v1';
 
 // Calm, bright, low-clutter outdoor palettes so dark obstacles ALWAYS pop clearly!
 export const SKY_PALETTES: SkyPalette[] = [
