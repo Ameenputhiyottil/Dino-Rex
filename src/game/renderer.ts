@@ -20,7 +20,6 @@ export interface RenderContextState {
   scrollDist: number;
   speed: number;
   level: number;
-  streak: number;
   palette: SkyPalette;
   dino: DinoState;
   obstacles: Obstacle[];
@@ -165,10 +164,10 @@ export function renderScene(
     ctx.restore();
   }
 
-  // 16. Exciting air-rush speed streaks scaling with level speed & streak fever
+  // 16. Exciting air-rush speed streaks scaling with level speed & 2x score rush
   if (!s.isTitle && s.speed > 365) {
     const strength = Math.min(1, (s.speed - 365) / 480);
-    const fever = s.streak >= 3 || s.dino.doubleScoreTimer > 0 ? 0.12 : 0;
+    const fever = s.dino.doubleScoreTimer > 0 ? 0.12 : 0;
     ctx.save();
     ctx.strokeStyle = palette.isNight
       ? `rgba(241, 245, 249, ${Math.min(0.4, 0.12 + 0.22 * strength + fever)})`
@@ -187,15 +186,13 @@ export function renderScene(
     ctx.restore();
   }
 
-  // 17. Subtle adrenaline edge glow when hitting a hot streak or high-speed multiplier rush
-  if (!s.isTitle && (s.streak >= 3 || s.dino.doubleScoreTimer > 0 || s.speed > 560)) {
+  // 17. Subtle adrenaline edge glow during 2x score or high-speed rush
+  if (!s.isTitle && (s.dino.doubleScoreTimer > 0 || s.speed > 560)) {
     const pulse = 0.72 + 0.28 * Math.sin(timeSec * 6.5);
     const glowColor =
       s.dino.doubleScoreTimer > 0
         ? `rgba(124, 58, 237, ${(0.16 * pulse).toFixed(3)})`
-        : s.streak >= 3
-          ? `rgba(245, 158, 11, ${(0.15 * pulse).toFixed(3)})`
-          : `rgba(251, 191, 36, ${(0.08 * pulse).toFixed(3)})`;
+        : `rgba(251, 191, 36, ${(0.08 * pulse).toFixed(3)})`;
     ctx.save();
     const edgeW = 72;
     const leftGrad = ctx.createLinearGradient(0, 0, edgeW, 0);

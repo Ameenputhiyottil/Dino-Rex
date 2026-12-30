@@ -25,7 +25,6 @@ const INITIAL_HUD: HudState = {
   paceMultiplier: 1.0,
   coins: 0,
   totalCoins: 0,
-  streak: 0,
   hasShield: false,
   doubleScoreActive: false,
   doubleCoinsActive: false,
@@ -270,18 +269,6 @@ export default function App() {
                     {hud.coins}
                   </span>
                 </div>
-
-                {hud.streak >= 2 && (
-                  <div
-                    className="flex items-center pt-2.5"
-                    aria-label={`Close-call streak ${hud.streak}`}
-                    data-testid="hud-streak"
-                  >
-                    <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#f59e0b] to-[#ea580c] text-[#ffffff] border border-[#7c2d12] font-score text-xs sm:text-sm font-extrabold leading-none shadow-sm">
-                      ×{hud.streak}
-                    </span>
-                  </div>
-                )}
 
                 {hud.hasShield && (
                   <div
@@ -532,7 +519,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-4 mt-3 text-xs font-bold">
+              <div className="flex items-center justify-center mt-3 text-xs font-bold">
                 <div
                   data-testid="gameover-total-coins"
                   className="inline-flex items-center gap-1.5 text-[#78350f]"
@@ -540,14 +527,6 @@ export default function App() {
                   <CoinIcon className="w-3.5 h-3.5" />
                   <span>Total Saved: {hud.snapshot.totalCoins}</span>
                 </div>
-                {hud.snapshot.streakBest >= 2 && (
-                  <div
-                    data-testid="gameover-streak-best"
-                    className="inline-flex items-center gap-1 text-[#c2410c]"
-                  >
-                    <span>Best Streak: ×{hud.snapshot.streakBest}</span>
-                  </div>
-                )}
               </div>
 
               <div className="flex flex-col gap-2.5 mt-6">

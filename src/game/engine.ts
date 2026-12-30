@@ -6,6 +6,7 @@ import {
   computePaceMultiplier,
   computeScoreIncrement,
   computeTargetSpeed,
+  consumeShieldOnHit,
   createCollectible,
   createInitialDino,
   createObstacle,
@@ -123,14 +124,10 @@ export class GameEngine {
   private lastObstacleKind: ObstacleKind | null = null;
   private lastHudScore = -1;
   private lastHudLevel = -1;
-  private lastHudStreak = -1;
   private lastIsNight = false;
   private lastDoubleScoreActive = false;
   private lastDoubleCoinsActive = false;
   private lastShieldActive = false;
-  private streak = 0;
-  private streakBest = 0;
-  private streakTimer = 0;
   private coinChain = 0;
   private coinChainTimer = 0;
   private trailAccum = 0;
@@ -446,14 +443,10 @@ export class GameEngine {
     this.snapshot = null;
     this.lastHudScore = -1;
     this.lastHudLevel = -1;
-    this.lastHudStreak = -1;
     this.lastIsNight = false;
     this.lastDoubleScoreActive = false;
     this.lastDoubleCoinsActive = false;
     this.lastShieldActive = false;
-    this.streak = 0;
-    this.streakBest = 0;
-    this.streakTimer = 0;
     this.coinChain = 0;
     this.coinChainTimer = 0;
     this.trailAccum = 0;
@@ -496,8 +489,6 @@ export class GameEngine {
     this.signs = [];
     this.popups = [];
     this.rings = [];
-    this.streak = 0;
-    this.streakTimer = 0;
     this.defeatDelayTimer = 0;
     this.hitstopTimer = 0;
     this.shakeTrauma = 0;
@@ -530,7 +521,6 @@ export class GameEngine {
       coins: this.coins,
       totalCoins: this.totalCoins,
       distance: Math.floor(this.scrollDist / 26),
-      streakBest: this.streakBest,
       isNewBest,
       causeLabel: this.pendingDefeatCause || 'Obstacle',
     };
@@ -552,7 +542,6 @@ export class GameEngine {
     if (
       !force &&
       this.level === this.lastHudLevel &&
-      this.streak === this.lastHudStreak &&
       palette.isNight === this.lastIsNight &&
       isDouble === this.lastDoubleScoreActive &&
       isDoubleCoins === this.lastDoubleCoinsActive &&
@@ -574,7 +563,6 @@ export class GameEngine {
 
     this.lastHudScore = intScore;
     this.lastHudLevel = this.level;
-    this.lastHudStreak = this.streak;
     this.lastIsNight = palette.isNight;
     this.lastDoubleScoreActive = isDouble;
     this.lastDoubleCoinsActive = isDoubleCoins;
@@ -596,7 +584,6 @@ export class GameEngine {
       paceMultiplier: pace,
       coins: this.coins,
       totalCoins: this.totalCoins,
-      streak: this.streak,
       hasShield,
       doubleScoreActive: isDouble,
       doubleCoinsActive: isDoubleCoins,
@@ -815,14 +802,7 @@ export class GameEngine {
       this.emitHud(true);
     }
 
-    // Decay combo timers gently
-    if (this.streakTimer > 0) {
-      this.streakTimer = Math.max(0, this.streakTimer - dt);
-      if (this.streakTimer === 0 && this.streak > 0) {
-        this.streak = 0;
-        this.emitHud(true);
-      }
-    }
+    // Decay coin chain timer gently
     if (this.coinChainTimer > 0) {
       this.coinChainTimer = Math.max(0, this.coinChainTimer - dt);
       if (this.coinChainTimer === 0) {
@@ -830,7 +810,7 @@ export class GameEngine {
       }
     }
 
-    // Energetic spark trails behind Rex during active power-ups or hot streaks!
+    // Energetic spark trails behind Rex during active power-ups
     const activeTrailColor =
       this.dino.doubleScoreTimer > 0
         ? '#c084fc'
@@ -838,9 +818,7 @@ export class GameEngine {
           ? '#fde047'
           : this.dino.shieldTimer > 0
             ? '#5eead4'
-            : this.streak >= 3
-              ? '#fb923c'
-              : null;
+            : null;
     if (activeTrailColor) {
       this.trailAccum += dt;
       if (this.trailAccum >= 0.045) {
@@ -910,25 +888,25 @@ export class GameEngine {
 
       const obsBox = getObstacleHitbox(obs);
 
-      // Classic Game Over on obstacle collision (unless protected by active 15s Shield)
+      // Game Over on obstacle/bird collision (unless saved once by active Shield)
       if (this.dino.invulnTimer <= 0 && rectsOverlap(dinoBox, obsBox)) {
-        if (this.dino.shieldTimer > 0) {
-          this.dino.flashTimer = 0.05;
-          this.hitstopTimer = 0.03;
-          this.shakeTrauma = Math.max(this.shakeTrauma, 0.38);
+        if (consumeShieldOnHit(this.dino)) {
+          this.hitstopTimer = 0.04;
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.42);
           this.sound.playShieldBreak();
           this.particles.spawnShieldShatter(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5);
-          this.spawnRing(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, 76, '#5eead4', 0.38, 5);
+          this.spawnRing(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, 82, '#5eead4', 0.4, 5.2);
           this.popups.push({
             x: this.dino.x + 26,
             y: GROUND_Y + this.dino.y - 68,
             vy: -48,
-            text: 'Blocked!',
+            text: 'Saved!',
             color: '#5eead4',
             life: 0,
-            maxLife: 0.72,
+            maxLife: 0.78,
           });
           this.obstacles.splice(i, 1);
+          this.emitHud(true);
           continue;
         } else {
           this.dino.expression = 'dead';
@@ -946,7 +924,7 @@ export class GameEngine {
         }
       }
 
-      // Close-call adrenaline reward & escalating streak combo when skimming cleanly past!
+      // Close-call bonus when skimming cleanly past an obstacle
       if (!obs.passed && obs.x + obs.w < this.dino.x) {
         obs.passed = true;
         if (!obs.closeCallAwarded) {
@@ -956,33 +934,28 @@ export class GameEngine {
               : Math.abs(dinoBox.y + dinoBox.h - obsBox.y);
           if (vertGap < 44) {
             obs.closeCallAwarded = true;
-            this.streak = Math.min(10, this.streak + 1);
-            this.streakBest = Math.max(this.streakBest, this.streak);
-            this.streakTimer = 6.0;
-            // Keep jump/close-call streak exciting visually & audibly without multiplying score
             const bonus = getCloseCallBonus(this.level, this.dino.doubleScoreTimer > 0);
             this.score += bonus;
-            this.sound.playCloseCall(this.streak);
+            this.sound.playCloseCall();
             this.particles.spawnCloseCallBurst(
               this.dino.x + 28,
-              GROUND_Y + this.dino.y - 28,
-              this.streak
+              GROUND_Y + this.dino.y - 28
             );
             this.spawnRing(
               this.dino.x + 28,
               GROUND_Y + this.dino.y - 28,
-              46 + this.streak * 6,
-              this.streak >= 4 ? '#fb923c' : '#fde047',
+              52,
+              '#fde047',
               0.32,
               3.5
             );
-            this.shakeTrauma = Math.max(this.shakeTrauma, 0.08 + this.streak * 0.015);
+            this.shakeTrauma = Math.max(this.shakeTrauma, 0.08);
             this.popups.push({
               x: this.dino.x + 28,
               y: GROUND_Y + this.dino.y - 68,
               vy: -52,
-              text: this.streak >= 2 ? `CLOSE ×${this.streak}! +${bonus}` : `CLOSE! +${bonus}`,
-              color: this.streak >= 4 ? '#fdba74' : '#fef08a',
+              text: `CLOSE! +${bonus}`,
+              color: '#fef08a',
               life: 0,
               maxLife: 0.82,
             });
@@ -1131,7 +1104,6 @@ export class GameEngine {
       scrollDist: this.scrollDist,
       speed: this.speed,
       level: this.level,
-      streak: this.streak,
       palette,
       dino: this.dino,
       obstacles: this.obstacles,

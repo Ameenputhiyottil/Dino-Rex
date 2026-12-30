@@ -258,14 +258,9 @@ export class ParticleSystem {
     p.vRot = (Math.random() - 0.5) * 12;
   }
 
-  spawnCloseCallBurst(x: number, y: number, streak: number): void {
-    const palette =
-      streak >= 5
-        ? ['#fef08a', '#fb923c', '#f43f5e', '#ffffff']
-        : streak >= 3
-          ? ['#fde047', '#f59e0b', '#38bdf8', '#ffffff']
-          : ['#fef08a', '#facc15', '#ffffff'];
-    const count = Math.min(18, 9 + streak * 2);
+  spawnCloseCallBurst(x: number, y: number): void {
+    const palette = ['#fef08a', '#facc15', '#ffffff'];
+    const count = 11;
     for (let i = 0; i < count; i++) {
       const p = this.alloc();
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.25;

@@ -118,17 +118,16 @@ export class SoundEngine {
     });
   }
 
-  playCloseCall(streak = 1): void {
+  playCloseCall(): void {
     const ctx = this.getReadyCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const mult = Math.pow(1.06, Math.min(streak - 1, 9));
-    // Exciting rushing whoosh + ascending harmonic chime
+    // Crisp rushing whoosh for close dodges
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(620 * mult, now);
-    osc.frequency.exponentialRampToValueAtTime(1040 * mult, now + 0.11);
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(1040, now + 0.11);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.09, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
@@ -136,20 +135,6 @@ export class SoundEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.17);
-
-    if (streak >= 2) {
-      const chime = ctx.createOscillator();
-      const cGain = ctx.createGain();
-      chime.type = 'sine';
-      chime.frequency.setValueAtTime(1240 * mult, now + 0.045);
-      cGain.gain.setValueAtTime(0.001, now + 0.045);
-      cGain.gain.linearRampToValueAtTime(0.075, now + 0.06);
-      cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      chime.connect(cGain);
-      cGain.connect(ctx.destination);
-      chime.start(now + 0.045);
-      chime.stop(now + 0.23);
-    }
   }
 
   playShieldPickup(): void {

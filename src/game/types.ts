@@ -112,7 +112,6 @@ export interface RunSnapshot {
   coins: number;
   totalCoins: number;
   distance: number;
-  streakBest: number;
   isNewBest: boolean;
   causeLabel: string;
 }
@@ -125,7 +124,6 @@ export interface HudState {
   paceMultiplier: number;
   coins: number;
   totalCoins: number;
-  streak: number;
   hasShield: boolean;
   doubleScoreActive: boolean;
   doubleCoinsActive: boolean;

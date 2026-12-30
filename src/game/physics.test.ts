@@ -5,6 +5,7 @@ import {
   computePaceMultiplier,
   computeScoreIncrement,
   computeTargetSpeed,
+  consumeShieldOnHit,
   createCollectible,
   createInitialDino,
   createObstacle,
@@ -30,6 +31,7 @@ import {
   pickGroupCount,
   pickObstacleKind,
   rectsOverlap,
+  SHIELD_BREAK_INVULN_SEC,
   shouldSpawnTripleCoinArc,
   SPEED_STEP_PER_LEVEL,
   stepDinoPhysics,
@@ -83,7 +85,7 @@ test('2x coin multiplier doubles coins collected and counts down cleanly', () =>
   assert.equal(dino.doubleCoinsTimer, 0);
 });
 
-test('shield protection lasts 15 seconds and counts down cleanly', () => {
+test('shield protection lasts 15 seconds without a hit and expires cleanly', () => {
   assert.equal(SHIELD_DURATION_SEC, 15);
   const dino = createInitialDino(140);
   dino.shieldTimer = SHIELD_DURATION_SEC;
@@ -91,6 +93,20 @@ test('shield protection lasts 15 seconds and counts down cleanly', () => {
   assert.ok(Math.abs(dino.shieldTimer - 11) < 0.001);
   stepDinoPhysics(dino, 15, INITIAL_SPEED, false, false, false);
   assert.equal(dino.shieldTimer, 0);
+});
+
+test('hitting an obstacle or bird breaks the shield immediately and grants a brief second chance', () => {
+  const dino = createInitialDino(140);
+  dino.shieldTimer = SHIELD_DURATION_SEC;
+
+  const consumed = consumeShieldOnHit(dino);
+  assert.equal(consumed, true);
+  assert.equal(dino.shieldTimer, 0);
+  assert.equal(dino.invulnTimer, SHIELD_BREAK_INVULN_SEC);
+  assert.equal(consumeShieldOnHit(dino), false);
+
+  stepDinoPhysics(dino, SHIELD_BREAK_INVULN_SEC + 0.05, INITIAL_SPEED, false, false, false);
+  assert.equal(dino.invulnTimer, 0);
 });
 
 test('bigger obstacles and 2-3 obstacle combos remain comfortably jumpable at all levels', () => {

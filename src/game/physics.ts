@@ -479,6 +479,20 @@ export function getCloseCallBonus(level: number, isDoubleScore = false): number 
   return isDoubleScore ? base * 2 : base;
 }
 
+export const SHIELD_BREAK_INVULN_SEC = 0.85;
+
+/**
+ * Consumes an active shield when Rex collides with an obstacle or bird,
+ * removing the shield immediately and granting a brief second-chance grace period.
+ */
+export function consumeShieldOnHit(dino: DinoState): boolean {
+  if (dino.shieldTimer <= 0) return false;
+  dino.shieldTimer = 0;
+  dino.invulnTimer = SHIELD_BREAK_INVULN_SEC;
+  dino.flashTimer = 0.08;
+  return true;
+}
+
 export function stepDinoPhysics(
   dino: DinoState,
   dt: number,
