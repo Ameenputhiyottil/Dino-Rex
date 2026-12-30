@@ -189,7 +189,7 @@ export function CharacterStore({
               aria-label={`Coins balance ${totalCoins}`}
             >
               <CoinIcon className="w-5 h-5" />
-              <span>{totalCoins}</span>
+              <span>{totalCoins.toLocaleString()}</span>
             </div>
 
             <button
@@ -306,21 +306,21 @@ export function CharacterStore({
                         >
                           <span>Buy</span>
                           <CoinIcon className="w-4 h-4 shrink-0" />
-                          <span className="font-score tabular-nums">{char.cost}</span>
+                          <span className="font-score tabular-nums">{char.cost.toLocaleString()}</span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           disabled
                           aria-disabled="true"
-                          title={`Collect ${missingCoins} more coins to unlock ${char.name}`}
+                          title={`Collect ${missingCoins.toLocaleString()} more coins to unlock ${char.name}`}
                           data-testid={`char-btn-${char.id}`}
                           className="w-full py-2 px-3 rounded-lg bg-[#f1f5f9] text-[#64748b] border border-[#e2e8f0] font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-not-allowed"
                         >
                           <CoinIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                          <span className="font-score tabular-nums">{char.cost}</span>
+                          <span className="font-score tabular-nums">{char.cost.toLocaleString()}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="text-[11px] font-medium">Need {missingCoins}</span>
+                          <span className="text-[11px] font-medium">Need {missingCoins.toLocaleString()}</span>
                         </button>
                       )}
                     </div>

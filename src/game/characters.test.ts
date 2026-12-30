@@ -25,12 +25,20 @@ test('catalog includes at least 20 distinct playable characters with a free star
 });
 
 test('purchasing a character deducts coins, unlocks it, and equips it automatically', () => {
+  for (let i = 1; i < CHARACTERS.length; i++) {
+    assert.ok(
+      CHARACTERS[i].cost > CHARACTERS[i - 1].cost,
+      `${CHARACTERS[i].id} (${CHARACTERS[i].cost}) must cost more than ${CHARACTERS[i - 1].id} (${CHARACTERS[i - 1].cost})`
+    );
+  }
+  const amber = getCharacterById('amber_dash');
+  assert.equal(amber.cost, 90);
   const res = purchaseCharacter(
-    { totalCoins: 100, ownedIds: [DEFAULT_CHARACTER_ID], selectedId: DEFAULT_CHARACTER_ID },
+    { totalCoins: 150, ownedIds: [DEFAULT_CHARACTER_ID], selectedId: DEFAULT_CHARACTER_ID },
     'amber_dash'
   );
   assert.equal(res.ok, true);
-  assert.equal(res.totalCoins, 75);
+  assert.equal(res.totalCoins, 60);
   assert.ok(res.ownedIds.includes('amber_dash'));
   assert.equal(res.selectedId, 'amber_dash');
 });
