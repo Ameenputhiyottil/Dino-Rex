@@ -608,6 +608,20 @@ export default function App() {
             </div>
           </div>
         )}
+        {/* === POWERED BY WATERMARK === */}
+        <div
+          data-testid="powered-by-watermark"
+          className={`fixed z-10 pointer-events-none select-none whitespace-nowrap left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 sm:bottom-3.5 text-[13px] sm:text-[14px] tracking-[0.02em] transition-colors duration-300 ${
+            hud.phase === 'playing' ? 'bottom-5' : 'bottom-2.5'
+          } ${
+            hud.isNight
+              ? 'text-[#f1f5f9]/72 hud-dark-shadow'
+              : 'text-[#3b2f22]/72 hud-light-shadow'
+          }`}
+        >
+          <span className="font-medium opacity-85">Powered By</span>{' '}
+          <span className="font-bold">Ameen</span>
+        </div>
       </div>
     </main>
   );
